@@ -1,7 +1,10 @@
+import { getThumbnailImageSource } from '@/utils/imageSource';
 import { createAllSourcesProvider, interleaveItems } from '../allSources';
 import {
   buildRedtubeDetailUrl,
   buildRedtubeSearchUrl,
+  extractRedtubePosterFromHtml,
+  isValidRedtubeThumbUrl,
   normalizeRedtubeVideo,
   parseDurationToSeconds,
 } from '../redtube';
@@ -30,18 +33,29 @@ describe('parseDurationToSeconds', () => {
 });
 
 describe('buildRedtubeSearchUrl', () => {
-  it('maps sorts and HD tag cleanly', () => {
-    const url = new URL(
+  it('maps sorts, default search index, and HD tag cleanly', () => {
+    const hdUrl = new URL(
       buildRedtubeSearchUrl({
         page: 2,
         sort: 'top-rated',
         hdOnly: true,
       }),
     );
-    expect(url.searchParams.get('data')).toBe('redtube.Videos.searchVideos');
-    expect(url.searchParams.get('ordering')).toBe('rating');
-    expect(url.searchParams.get('page')).toBe('2');
-    expect(url.searchParams.get('tags[]')).toBe('hd');
+    expect(hdUrl.searchParams.get('data')).toBe('redtube.Videos.searchVideos');
+    expect(hdUrl.searchParams.get('ordering')).toBe('rating');
+    expect(hdUrl.searchParams.get('page')).toBe('2');
+    expect(hdUrl.searchParams.get('tags[]')).toBe('hd');
+    expect(hdUrl.searchParams.get('search')).toBe('hd');
+
+    const nonHdUrl = new URL(
+      buildRedtubeSearchUrl({
+        page: 1,
+        sort: 'popular',
+        hdOnly: false,
+      }),
+    );
+    expect(nonHdUrl.searchParams.get('search')).toBe('hot');
+    expect(nonHdUrl.searchParams.get('tags[]')).toBeNull();
   });
 
   it('maps content preferences across feed and combined search modes', () => {
@@ -52,7 +66,8 @@ describe('buildRedtubeSearchUrl', () => {
         contentPreference: 'lesbian',
       }),
     );
-    expect(lesbianFeed.searchParams.get('category')).toBe('lesbian');
+    expect(lesbianFeed.searchParams.get('search')).toBe('lesbian');
+    expect(lesbianFeed.searchParams.get('category')).toBeNull();
 
     const gaySearch = new URL(
       buildRedtubeSearchUrl({
@@ -128,6 +143,74 @@ describe('normalizeRedtubeVideo', () => {
     expect(item?.embedUrl).toBe('https://embed.redtube.com/?id=99');
     expect(item?.qualityBadge).toBe('HD');
     expect(item?.tags).toEqual(['HD', 'Solo']);
+  });
+
+  it('filters out broken /videos// thumbnail URLs', () => {
+    expect(
+      isValidRedtubeThumbUrl(
+        'https://ei-ph.rdtcdn.com/videos//original/(m=e0YH8f)(mh=yXFAYustF-LlVwlH)0.jpg',
+      ),
+    ).toBe(false);
+    expect(
+      isValidRedtubeThumbUrl(
+        'https://ei-ph.rdtcdn.com/videos/202207/04/411128361/original/(m=e0YH8f)(mh=8QIywgehBcBbVsfE)6.jpg',
+      ),
+    ).toBe(true);
+    expect(
+      isValidRedtubeThumbUrl(
+        'https://pix-cdn77.rdtcdn.com/c6531/videos/202612/08/72087205/original_72087205.mp4/plain/rs:fit:320:180/vts:683?hash=abc=&validto=123',
+      ),
+    ).toBe(true);
+
+    const item = normalizeRedtubeVideo({
+      video_id: '317722761',
+      title: 'Fresh Upload',
+      duration: '5:00',
+      default_thumb:
+        'https://ei-ph.rdtcdn.com/videos//original/(m=e0YH8f)(mh=yXFAYustF-LlVwlH)0.jpg',
+      thumb: 'https://ei-ph.rdtcdn.com/videos//original/(m=e0YH8f)(mh=yXFAYustF-LlVwlH)0.jpg',
+      thumbs: [
+        {
+          src: 'https://ei-ph.rdtcdn.com/videos//original/(m=eWgr9f)(mh=oP6tkhjZlO3GhHum)1.jpg',
+        },
+      ],
+    });
+    expect(item?.thumbnailUrl).toBe('');
+    expect(item?.previewThumbs).toBeUndefined();
+  });
+});
+
+describe('extractRedtubePosterFromHtml and getThumbnailImageSource', () => {
+  it('unescapes image_url and og:image poster URLs from embed HTML', () => {
+    const fromImageUrl = extractRedtubePosterFromHtml(
+      '{"image_url":"https:\\/\\/pix-cdn77.rdtcdn.com\\/c6531\\/videos\\/202612\\/08\\/72087205\\/original.mp4\\/plain\\/rs:fit:320:180?hash=abc&amp;validto=999"}',
+    );
+    expect(fromImageUrl).toBe(
+      'https://pix-cdn77.rdtcdn.com/c6531/videos/202612/08/72087205/original.mp4/plain/rs:fit:320:180?hash=abc&validto=999',
+    );
+
+    const fromOg = extractRedtubePosterFromHtml(
+      '<meta property="og:image" content="https://pix-cdn77.rdtcdn.com/poster.jpg?a=1&amp;b=2" />',
+    );
+    expect(fromOg).toBe('https://pix-cdn77.rdtcdn.com/poster.jpg?a=1&b=2');
+  });
+
+  it('attaches RedTube Referer header only for RedTube / rdtcdn.com URLs', () => {
+    expect(
+      getThumbnailImageSource('https://pix-cdn77.rdtcdn.com/test.jpg', 'redtube'),
+    ).toEqual({
+      uri: 'https://pix-cdn77.rdtcdn.com/test.jpg',
+      headers: { Referer: 'https://embed.redtube.com/' },
+    });
+    expect(getThumbnailImageSource('https://ei-ph.rdtcdn.com/test.jpg')).toEqual({
+      uri: 'https://ei-ph.rdtcdn.com/test.jpg',
+      headers: { Referer: 'https://embed.redtube.com/' },
+    });
+    expect(
+      getThumbnailImageSource('https://static-eu.eporner.com/thumb.jpg', 'eporner'),
+    ).toEqual({
+      uri: 'https://static-eu.eporner.com/thumb.jpg',
+    });
   });
 });
 

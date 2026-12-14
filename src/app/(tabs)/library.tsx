@@ -25,6 +25,7 @@ import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 import { formatRelativeTime } from '@/utils/format';
+import { getThumbnailImageSource } from '@/utils/imageSource';
 
 type Segment = 'saved' | 'collections' | 'history';
 
@@ -226,7 +227,8 @@ export default function LibraryScreen() {
           ]}
           renderItem={({ item: col }) => {
             const firstKey = col.itemIds[0];
-            const cover = firstKey ? itemsByKey[firstKey]?.thumbnailUrl : undefined;
+            const coverItem = firstKey ? itemsByKey[firstKey] : undefined;
+            const cover = coverItem?.thumbnailUrl;
             return (
               <Pressable
                 style={({ pressed }) => [styles.collectionCard, pressed && styles.pressed]}
@@ -238,9 +240,9 @@ export default function LibraryScreen() {
                 }
               >
                 <View style={styles.collectionThumb}>
-                  {cover ? (
+                  {cover && coverItem ? (
                     <Image
-                      source={{ uri: cover }}
+                      source={getThumbnailImageSource(cover, coverItem.providerId)}
                       style={styles.thumbImg}
                       contentFit="cover"
                     />
@@ -323,7 +325,10 @@ export default function LibraryScreen() {
               <View style={styles.historyThumb}>
                 {entry.item.thumbnailUrl ? (
                   <Image
-                    source={{ uri: entry.item.thumbnailUrl }}
+                    source={getThumbnailImageSource(
+                      entry.item.thumbnailUrl,
+                      entry.item.providerId,
+                    )}
                     style={styles.thumbImg}
                     contentFit="cover"
                   />

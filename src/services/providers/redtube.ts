@@ -11,6 +11,12 @@ import type {
 
 const REDTUBE_BASE_URL = 'https://api.redtube.com/';
 const REQUEST_TIMEOUT_MS = 15000;
+const POSTER_TIMEOUT_MS = 5000;
+const POSTER_BATCH_SIZE = 6;
+const MOBILE_USER_AGENT =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+const posterCache = new Map<string, string>();
 
 export const REDTUBE_WEBVIEW_POLICY: ProviderWebViewPolicy = {
   allowedHosts: ['embed.redtube.com', 'www.redtube.com', 'redtube.com'],
@@ -73,7 +79,6 @@ const SORT_MAP: Partial<Record<SortOption, string>> = {
 };
 
 interface RedtubeContentRule {
-  category?: string;
   keyword?: string;
 }
 
@@ -81,11 +86,11 @@ const CONTENT_PREF_MAP: Record<ContentPreference, RedtubeContentRule> = {
   standard: {},
   'include-all': {},
   'gay-only': { keyword: 'gay' },
-  lesbian: { category: 'lesbian', keyword: 'lesbian' },
+  lesbian: { keyword: 'lesbian' },
   trans: { keyword: 'trans' },
-  hentai: { category: 'hentai', keyword: 'hentai' },
+  hentai: { keyword: 'hentai' },
   vr: { keyword: 'vr' },
-  amateur: { category: 'amateur', keyword: 'amateur' },
+  amateur: { keyword: 'amateur' },
 };
 
 export function parseDurationToSeconds(duration?: string): number {
@@ -136,10 +141,12 @@ export function buildRedtubeSearchUrl(params: ProviderSearchParams): string {
   if (hasUserSearch) {
     const composed = pref.keyword ? appendUniqueKeyword(rawInput, pref.keyword) : rawInput;
     qs.set('search', composed);
-  } else if (pref.category) {
-    qs.set('category', pref.category);
   } else if (pref.keyword) {
     qs.set('search', pref.keyword);
+  } else {
+    // Empty `search` / `category`-only queries hit RedTube's recent-uploads index
+    // where thumbnails are emitted as broken `/videos//original/...` URLs.
+    qs.set('search', params.hdOnly === false ? 'hot' : 'hd');
   }
 
   return `${REDTUBE_BASE_URL}?${qs.toString()}`;
@@ -165,6 +172,33 @@ function isSafeRedtubeHttpsUrl(value?: string): value is string {
   } catch {
     return false;
   }
+}
+
+export function isValidRedtubeThumbUrl(value?: string): value is string {
+  if (!value || typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('https://')) return false;
+  // RedTube's API returns malformed `/videos//original/...` URLs (HTML 200 / 410 Gone)
+  // for newly uploaded videos that have not been indexed into the legacy thumb path.
+  if (/\/videos\/\//i.test(trimmed)) return false;
+  return true;
+}
+
+export function extractRedtubePosterFromHtml(html: string): string | null {
+  if (!html || typeof html !== 'string') return null;
+  const imageUrlMatch = html.match(/"image_url"\s*:\s*"([^"]+)"/i);
+  const ogMatch =
+    html.match(/property=["']og:image["'][^>]*content=["']([^"']+)["']/i) ??
+    html.match(/content=["']([^"']+)["'][^>]*property=["']og:image["']/i);
+  const rawCandidate = imageUrlMatch?.[1] ?? ogMatch?.[1];
+  if (!rawCandidate) return null;
+
+  const cleaned = rawCandidate
+    .replace(/\\\//g, '/')
+    .replace(/&amp;/g, '&')
+    .trim();
+
+  return isValidRedtubeThumbUrl(cleaned) ? cleaned : null;
 }
 
 function normalizeRating(raw?: number | string): number | undefined {
@@ -230,17 +264,16 @@ export function normalizeRedtubeVideo(raw: RawRedtubeVideo): MediaItem | null {
   const previewThumbs: string[] = [];
   for (const thumb of inner.thumbs ?? []) {
     const src = typeof thumb?.src === 'string' ? thumb.src.trim() : '';
-    if (!src.startsWith('https://') || seenThumbs.has(src)) continue;
+    if (!isValidRedtubeThumbUrl(src) || seenThumbs.has(src)) continue;
     seenThumbs.add(src);
     previewThumbs.push(src);
   }
 
-  const defaultCandidate =
-    typeof inner.default_thumb === 'string' && inner.default_thumb.startsWith('https://')
-      ? inner.default_thumb.trim()
-      : typeof inner.thumb === 'string' && inner.thumb.startsWith('https://')
-        ? inner.thumb.trim()
-        : '';
+  const defaultCandidate = isValidRedtubeThumbUrl(inner.default_thumb)
+    ? inner.default_thumb.trim()
+    : isValidRedtubeThumbUrl(inner.thumb)
+      ? inner.thumb.trim()
+      : '';
   const thumbnailUrl = defaultCandidate || previewThumbs[0] || '';
 
   const viewsNum =
@@ -291,13 +324,68 @@ async function fetchJson<T>(url: string): Promise<T> {
   }
 }
 
+async function resolveRedtubeEmbedPoster(videoId: string): Promise<string | null> {
+  const cached = posterCache.get(videoId);
+  if (cached) return cached;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), POSTER_TIMEOUT_MS);
+  try {
+    const response = await fetch(
+      `https://embed.redtube.com/?id=${encodeURIComponent(videoId)}`,
+      {
+        method: 'GET',
+        headers: { 'User-Agent': MOBILE_USER_AGENT },
+        signal: controller.signal,
+      },
+    );
+    if (!response.ok) return null;
+    const html = await response.text();
+    const poster = extractRedtubePosterFromHtml(html);
+    if (poster) {
+      posterCache.set(videoId, poster);
+    }
+    return poster;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function hydrateMissingPosters(items: MediaItem[]): Promise<MediaItem[]> {
+  const missing = items.filter((item) => !item.thumbnailUrl);
+  if (missing.length === 0) return items;
+
+  const resolvedMap = new Map<string, string>();
+  for (let i = 0; i < missing.length; i += POSTER_BATCH_SIZE) {
+    const batch = missing.slice(i, i + POSTER_BATCH_SIZE);
+    const results = await Promise.all(
+      batch.map(async (item) => ({
+        id: item.id,
+        poster: await resolveRedtubeEmbedPoster(item.id),
+      })),
+    );
+    for (const r of results) {
+      if (r.poster) resolvedMap.set(r.id, r.poster);
+    }
+  }
+
+  if (resolvedMap.size === 0) return items;
+  return items.map((item) => {
+    const poster = resolvedMap.get(item.id);
+    return poster ? { ...item, thumbnailUrl: poster } : item;
+  });
+}
+
 async function fetchSearch(params: ProviderSearchParams): Promise<ProviderSearchResult> {
   const url = buildRedtubeSearchUrl(params);
   const data = await fetchJson<RawRedtubeSearchResponse>(url);
   const rawList = Array.isArray(data.videos) ? data.videos : [];
-  const items = rawList
+  const normalized = rawList
     .map((entry) => normalizeRedtubeVideo(entry))
     .filter((item): item is MediaItem => item !== null);
+  const items = await hydrateMissingPosters(normalized);
 
   const page = Math.max(params.page || 1, 1);
   const totalCount =
@@ -329,6 +417,9 @@ export const redtubeProvider: MediaProvider = {
     if (!id.trim()) return null;
     const data = await fetchJson<RawRedtubeDetailResponse>(buildRedtubeDetailUrl(id));
     if (!data?.video) return null;
-    return normalizeRedtubeVideo(data.video);
+    const item = normalizeRedtubeVideo(data.video);
+    if (!item || item.thumbnailUrl) return item;
+    const poster = await resolveRedtubeEmbedPoster(item.id);
+    return poster ? { ...item, thumbnailUrl: poster } : item;
   },
 };

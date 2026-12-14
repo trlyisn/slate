@@ -21,6 +21,7 @@ import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
+import { getThumbnailImageSource } from '@/utils/imageSource';
 
 export default function CollectionDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -142,7 +143,10 @@ export default function CollectionDetailScreen() {
             <View style={styles.thumb}>
               {entry.item.thumbnailUrl ? (
                 <Image
-                  source={{ uri: entry.item.thumbnailUrl }}
+                  source={getThumbnailImageSource(
+                    entry.item.thumbnailUrl,
+                    entry.item.providerId,
+                  )}
                   style={styles.thumbImg}
                   contentFit="cover"
                 />

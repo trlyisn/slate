@@ -10,6 +10,7 @@ import type { LayoutMode } from '@/store/useSettingsStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 import { formatCount } from '@/utils/format';
+import { getThumbnailImageSource } from '@/utils/imageSource';
 
 interface VideoCardProps {
   item: MediaItem;
@@ -126,7 +127,7 @@ export const VideoCard = React.memo(function VideoCard({
         <View style={styles.gridThumbWrap}>
           {activeThumbUri ? (
             <Image
-              source={{ uri: activeThumbUri }}
+              source={getThumbnailImageSource(activeThumbUri, item.providerId)}
               style={styles.thumbImage}
               contentFit="cover"
               transition={previewActive ? 60 : 160}
@@ -217,7 +218,7 @@ export const VideoCard = React.memo(function VideoCard({
       <View style={styles.singleThumbWrap}>
         {activeThumbUri ? (
           <Image
-            source={{ uri: activeThumbUri }}
+            source={getThumbnailImageSource(activeThumbUri, item.providerId)}
             style={styles.thumbImage}
             contentFit="cover"
             transition={previewActive ? 60 : 180}
