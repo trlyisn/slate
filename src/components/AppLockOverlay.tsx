@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AuroraBackground } from '@/components/AuroraBackground';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { verifyDecoyPin, verifyPin } from '@/services/security/pin';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
@@ -199,7 +199,7 @@ export function AppLockOverlay({
         },
       ]}
     >
-      <AmbientBackdrop height={isLandscape ? height : 340} />
+      <AuroraBackground />
       <View
         style={[
           styles.topSection,

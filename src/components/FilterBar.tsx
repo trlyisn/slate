@@ -41,6 +41,10 @@ export function FilterBar({
   const accent = useAccent();
   const kittenMode = useSettingsStore((s) => s.kittenMode);
 
+  const fireHaptic = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  };
+
   return (
     <View style={styles.wrapper}>
       <ScrollView
@@ -51,9 +55,10 @@ export function FilterBar({
         {leading ? (
           <>
             {leading}
-            <View style={[styles.divider, { backgroundColor: accent.borderSubtle }]} />
+            <View style={[styles.divider, { backgroundColor: colors.glassSpecularBorder }]} />
           </>
         ) : null}
+
         {supportedSorts.map((option) => {
           const active = option === sort;
           return (
@@ -63,17 +68,15 @@ export function FilterBar({
                 styles.chip,
                 active
                   ? { backgroundColor: accent.color, borderColor: accent.color }
-                  : {
-                      backgroundColor: accent.surfaceElevatedTint,
-                      borderColor: accent.borderSubtle,
-                    },
+                  : styles.chipGlass,
                 pressed && styles.pressed,
               ]}
               onPress={() => {
-                Haptics.selectionAsync().catch(() => {});
+                fireHaptic();
                 onSortChange(option);
               }}
             >
+              {!active ? <View pointerEvents="none" style={styles.chipTopHighlight} /> : null}
               <Text
                 style={[
                   styles.chipText,
@@ -86,28 +89,26 @@ export function FilterBar({
           );
         })}
 
-        <View style={[styles.divider, { backgroundColor: accent.borderSubtle }]} />
+        <View style={[styles.divider, { backgroundColor: colors.glassSpecularBorder }]} />
 
         <Pressable
           style={({ pressed }) => [
             styles.chip,
             hdOnly
-              ? { backgroundColor: accent.tintStrong, borderColor: accent.color }
-              : {
-                  backgroundColor: accent.surfaceElevatedTint,
-                  borderColor: accent.borderSubtle,
-                },
+              ? { backgroundColor: accent.tintStrong, borderColor: accent.borderStrong }
+              : styles.chipGlass,
             pressed && styles.pressed,
           ]}
           onPress={() => {
-            Haptics.selectionAsync().catch(() => {});
+            fireHaptic();
             onToggleHd();
           }}
         >
+          {!hdOnly ? <View pointerEvents="none" style={styles.chipTopHighlight} /> : null}
           <Text
             style={[
               styles.chipText,
-              hdOnly && { color: accent.color, fontWeight: '700' },
+              hdOnly && { color: colors.textPrimary, fontWeight: '700' },
             ]}
           >
             HD Only
@@ -116,7 +117,7 @@ export function FilterBar({
 
         {onTagChange && tags.length > 0 ? (
           <>
-            <View style={[styles.divider, { backgroundColor: accent.borderSubtle }]} />
+            <View style={[styles.divider, { backgroundColor: colors.glassSpecularBorder }]} />
             {tags.map((tag) => {
               const selected = activeTag === tag;
               return (
@@ -126,17 +127,15 @@ export function FilterBar({
                     styles.tagChip,
                     selected
                       ? { backgroundColor: accent.tintStrong, borderColor: accent.borderStrong }
-                      : {
-                          backgroundColor: accent.surfaceTint,
-                          borderColor: accent.borderSubtle,
-                        },
+                      : styles.chipGlass,
                     pressed && styles.pressed,
                   ]}
                   onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
+                    fireHaptic();
                     onTagChange(selected ? null : tag);
                   }}
                 >
+                  {!selected ? <View pointerEvents="none" style={styles.chipTopHighlight} /> : null}
                   <Text
                     style={[
                       styles.tagText,
@@ -168,12 +167,25 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: spacing.md + 2,
     borderRadius: radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  chipGlass: {
+    backgroundColor: colors.glassSurface,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+  },
+  chipTopHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 1,
+    backgroundColor: colors.glassTopHighlight,
+  },
   chipText: {
-    color: colors.textSecondary,
+    color: colors.textPrimary,
     ...typography.footnote,
     fontWeight: '600',
   },
@@ -185,7 +197,8 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: spacing.md + 2,
     borderRadius: radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -195,6 +208,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.78,
   },
 });

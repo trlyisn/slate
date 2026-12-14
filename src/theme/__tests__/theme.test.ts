@@ -8,6 +8,7 @@ import {
   getAvailableAccentThemes,
   PUBLIC_ACCENT_OPTIONS,
 } from '@/theme/accents';
+import { aurora, colors } from '@/theme/tokens';
 import {
   APP_RELEASE_LINE,
   DEFAULT_APP_VERSION,
@@ -59,6 +60,14 @@ describe('accent themes', () => {
       for (const wave of theme.waveColors) {
         expect(wave.length).toBeGreaterThan(0);
       }
+      expect(theme.auroraOrbs).toHaveLength(4);
+      for (const orb of theme.auroraOrbs) {
+        expect(orb).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      }
+      expect(theme.focusGradient).toHaveLength(3);
+      for (const stop of theme.focusGradient) {
+        expect(stop).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      }
       expect(theme.surfaceTint).toMatch(/^#[0-9A-Fa-f]{6}$/);
       expect(theme.surfaceElevatedTint).toMatch(/^#[0-9A-Fa-f]{6}$/);
       expect(theme.glassTint.length).toBeGreaterThan(0);
@@ -70,6 +79,14 @@ describe('accent themes', () => {
       expect(theme.tintStrong.length).toBeGreaterThan(0);
       expect(theme.glow.length).toBeGreaterThan(0);
     }
+    expect(colors.obsidian).toBe('#05050A');
+    expect(aurora).toEqual({
+      cobalt: '#1D4ED8',
+      indigo: '#4F46E5',
+      violet: '#7C3AED',
+      cyan: '#06B6D4',
+      magenta: '#D946EF',
+    });
   });
 });
 

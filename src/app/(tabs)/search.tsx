@@ -11,12 +11,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AuroraBackground } from '@/components/AuroraBackground';
+import { AuroraSearchBar } from '@/components/AuroraSearchBar';
+import { AuroraSkeleton } from '@/components/AuroraSkeleton';
 import { CollectionSheet } from '@/components/CollectionSheet';
 import { FilterBar } from '@/components/FilterBar';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
@@ -89,7 +90,6 @@ export default function SearchScreen() {
   );
 
   const [inputText, setInputText] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [submittedDisplayQuery, setSubmittedDisplayQuery] = useState('');
   const [sort, setSort] = useState<SortOption>('popular');
@@ -326,7 +326,7 @@ export default function SearchScreen() {
         { paddingTop: insets.top, transform: [{ rotate: rotateDeg }] },
       ]}
     >
-      <AmbientBackdrop />
+      <AuroraBackground />
       <View style={styles.header}>
         <Text style={styles.title}>Search</Text>
         <View style={styles.headerRight}>
@@ -359,36 +359,13 @@ export default function SearchScreen() {
       </View>
 
       <View style={styles.searchBarWrap}>
-        <LiquidGlassSurface
-          variant="regular"
-          borderRadius={radii.pill}
-          borderColor={searchFocused ? accent.borderStrong : accent.glassRim}
-          style={styles.searchBar}
-        >
-          <Ionicons
-            name="search"
-            size={18}
-            color={searchFocused ? accent.color : colors.textSecondary}
-          />
-          <TextInput
-            value={inputText}
-            onChangeText={setInputText}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => setSearchFocused(false)}
-            onSubmitEditing={() => handleSubmit()}
-            placeholder={`Search ${getDisplayProviderName(provider.id, provider.name, kittenMode)}…`}
-            placeholderTextColor={colors.textTertiary}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={styles.input}
-          />
-          {inputText.length > 0 ? (
-            <Pressable onPress={handleClear} hitSlop={8} accessibilityLabel="Clear search">
-              <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
-            </Pressable>
-          ) : null}
-        </LiquidGlassSurface>
+        <AuroraSearchBar
+          value={inputText}
+          onChangeText={setInputText}
+          onSubmit={() => handleSubmit()}
+          onClear={handleClear}
+          placeholder={`Search ${getDisplayProviderName(provider.id, provider.name, kittenMode)}…`}
+        />
       </View>
 
       {contentPreference !== 'standard' ? (
@@ -549,12 +526,7 @@ export default function SearchScreen() {
           </Pressable>
         </View>
       ) : isRefreshingSearch ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="small" color={accent.color} />
-          <Text style={styles.stateText}>
-            Searching “{submittedDisplayQuery || submittedQuery}”…
-          </Text>
-        </View>
+        <AuroraSkeleton mode={layoutMode} />
       ) : (
         <FlatList
           key={layoutMode}
@@ -671,18 +643,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    height: 46,
-    paddingHorizontal: spacing.md + 2,
-  },
-  input: {
-    flex: 1,
-    color: colors.textPrimary,
-    ...typography.callout,
   },
   preSearchContent: {
     paddingHorizontal: spacing.lg,

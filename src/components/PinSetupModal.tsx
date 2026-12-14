@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AuroraBackground } from '@/components/AuroraBackground';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { setDecoyPin, setPin } from '@/services/security/pin';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
@@ -141,7 +141,7 @@ export function PinSetupModal({
       onRequestClose={handleClose}
     >
       <View style={styles.container}>
-        <AmbientBackdrop height={320} />
+        <AuroraBackground />
         <View style={styles.header}>
           <Pressable onPress={handleClose} style={styles.cancelBtn}>
             <Text style={[styles.cancelText, { color: accent.color }]}>Cancel</Text>

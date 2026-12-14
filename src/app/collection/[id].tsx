@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
 
-import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AuroraBackground } from '@/components/AuroraBackground';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import {
   getDisplayCollectionName,
@@ -123,7 +123,7 @@ export default function CollectionDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <AmbientBackdrop height={220} />
+      <AuroraBackground />
       <Stack.Screen
         options={{
           title: displayCollectionName,

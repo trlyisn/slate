@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AuroraBackground } from '@/components/AuroraBackground';
+import { AuroraSkeleton } from '@/components/AuroraSkeleton';
 import { CollectionSheet } from '@/components/CollectionSheet';
 import { FilterBar } from '@/components/FilterBar';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
@@ -261,7 +262,7 @@ export default function FeedScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <AmbientBackdrop />
+      <AuroraBackground />
       <View style={styles.header}>
         <Pressable
           onPress={handleBrandTap}
@@ -401,10 +402,7 @@ export default function FeedScreen() {
       />
 
       {(loading && items.length === 0) || isRefreshingFilter ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="small" color={accent.color} />
-          <Text style={styles.stateText}>Loading feed…</Text>
-        </View>
+        <AuroraSkeleton mode={layoutMode} />
       ) : error && items.length === 0 ? (
         <View style={styles.center}>
           <Ionicons name="cloud-offline-outline" size={38} color={accent.color} />

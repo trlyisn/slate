@@ -3,6 +3,11 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 
 import { getProvider } from '@/services/providers/registry';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
@@ -80,6 +85,15 @@ export const VideoCard = React.memo(function VideoCard({
   const [previewIdx, setPreviewIdx] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const didLongPressRef = useRef(false);
+  const pressScale = useSharedValue(1);
+
+  const animatedCardStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pressScale.value }],
+  }));
+
+  const handlePressIn = () => {
+    pressScale.value = withSpring(0.97, { damping: 18, stiffness: 320 });
+  };
 
   const stopPreview = () => {
     if (timerRef.current) {
@@ -111,6 +125,7 @@ export const VideoCard = React.memo(function VideoCard({
   };
 
   const handlePressOut = () => {
+    pressScale.value = withSpring(1, { damping: 16, stiffness: 280 });
     if (previewActive || timerRef.current) {
       stopPreview();
     }
@@ -155,22 +170,23 @@ export const VideoCard = React.memo(function VideoCard({
 
   if (mode === 'grid') {
     return (
-      <Pressable
-        style={({ pressed }) => [
-          styles.gridCard,
-          {
-            backgroundColor: accent.surfaceTint,
-            borderColor: accent.borderSubtle,
-          },
-          pressed && !previewActive && styles.pressed,
-        ]}
-        onPress={handlePress}
-        onLongPress={handleLongPress}
-        onPressOut={handlePressOut}
-        delayLongPress={260}
-        accessibilityRole="button"
-        accessibilityLabel={displayTitle}
-      >
+      <Animated.View style={[styles.gridCardWrap, animatedCardStyle]}>
+        <Pressable
+          style={[
+            styles.gridCard,
+            {
+              backgroundColor: colors.cardSurface,
+              borderColor: colors.cardBorder,
+            },
+          ]}
+          onPress={handlePress}
+          onPressIn={handlePressIn}
+          onLongPress={handleLongPress}
+          onPressOut={handlePressOut}
+          delayLongPress={260}
+          accessibilityRole="button"
+          accessibilityLabel={displayTitle}
+        >
         <View
           style={[
             styles.gridThumbWrap,
@@ -270,27 +286,29 @@ export const VideoCard = React.memo(function VideoCard({
             ) : null}
           </View>
         </View>
-      </Pressable>
+        </Pressable>
+      </Animated.View>
     );
   }
 
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.singleCard,
-        {
-          backgroundColor: accent.surfaceTint,
-          borderColor: accent.borderSubtle,
-        },
-        pressed && !previewActive && styles.pressed,
-      ]}
-      onPress={handlePress}
-      onLongPress={handleLongPress}
-      onPressOut={handlePressOut}
-      delayLongPress={260}
-      accessibilityRole="button"
-      accessibilityLabel={displayTitle}
-    >
+    <Animated.View style={[styles.singleCardWrap, animatedCardStyle]}>
+      <Pressable
+        style={[
+          styles.singleCard,
+          {
+            backgroundColor: colors.cardSurface,
+            borderColor: colors.cardBorder,
+          },
+        ]}
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onLongPress={handleLongPress}
+        onPressOut={handlePressOut}
+        delayLongPress={260}
+        accessibilityRole="button"
+        accessibilityLabel={displayTitle}
+      >
       <View
         style={[
           styles.singleThumbWrap,
@@ -408,19 +426,23 @@ export const VideoCard = React.memo(function VideoCard({
           </Pressable>
         </View>
       </View>
-    </Pressable>
+      </Pressable>
+    </Animated.View>
   );
 });
 
 const styles = StyleSheet.create({
-  pressed: {
-    opacity: 0.85,
+  singleCardWrap: {
+    marginBottom: spacing.lg,
+  },
+  gridCardWrap: {
+    flex: 1,
+    marginBottom: 14,
   },
   singleCard: {
     borderRadius: radii.lg,
     overflow: 'hidden',
-    marginBottom: spacing.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
   singleThumbWrap: {
     width: '100%',
@@ -537,10 +559,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: spacing.sm,
     bottom: spacing.sm,
-    backgroundColor: colors.badgeDark,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radii.xs,
+    backgroundColor: colors.durationPillBg,
+    borderWidth: 1,
+    borderColor: colors.durationPillBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
   },
   durationText: {
     color: colors.textPrimary,
@@ -612,10 +636,9 @@ const styles = StyleSheet.create({
   },
   gridCard: {
     flex: 1,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     overflow: 'hidden',
-    marginBottom: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
   gridThumbWrap: {
     width: '100%',

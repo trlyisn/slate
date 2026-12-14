@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AuroraBackground } from '@/components/AuroraBackground';
 import { CollectionSheet } from '@/components/CollectionSheet';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { VideoCard } from '@/components/VideoCard';
@@ -151,7 +151,7 @@ export default function LibraryScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <AmbientBackdrop />
+      <AuroraBackground />
       <View style={styles.header}>
         <Text style={styles.title}>Library</Text>
         {segment === 'collections' ? (
@@ -426,7 +426,10 @@ export default function LibraryScreen() {
                   <Text style={styles.historySub}>{formatRelativeTime(entry.watchedAt)}</Text>
                 </View>
                 <Pressable
-                  onPress={() => toggleBookmark(entry.item)}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    toggleBookmark(entry.item);
+                  }}
                   style={styles.iconBtn}
                   accessibilityLabel="Toggle bookmark"
                 >

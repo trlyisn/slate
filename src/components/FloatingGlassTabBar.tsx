@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
+import { useReduceTransparency } from '@/hooks/useReduceTransparency';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
@@ -33,6 +34,7 @@ export function FloatingGlassTabBar({
   insets,
 }: BottomTabBarProps) {
   const accent = useAccent();
+  const reduceTransparency = useReduceTransparency();
 
   const bottomOffset = Math.max(insets.bottom, spacing.md);
 
@@ -40,21 +42,32 @@ export function FloatingGlassTabBar({
     <View style={styles.root} pointerEvents="box-none">
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.62)', 'rgba(0, 0, 0, 0.94)']}
+        colors={['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.58)', 'rgba(0, 0, 0, 0.92)']}
         locations={[0, 0.48, 1]}
-        style={[styles.bottomFade, { height: insets.bottom + 116 }]}
+        style={[styles.bottomFade, { height: insets.bottom + 112 }]}
       />
 
       <View
         style={[styles.dockWrap, { marginBottom: bottomOffset }]}
         pointerEvents="box-none"
       >
-        <LiquidGlassSurface
-          variant="regular"
-          interactive
-          borderRadius={32}
-          style={styles.pillBar}
+        <View
+          style={[
+            styles.capsule,
+            reduceTransparency
+              ? { backgroundColor: accent.surfaceElevatedTint }
+              : styles.capsuleGlass,
+          ]}
         >
+          {!reduceTransparency ? (
+            <BlurView
+              intensity={68}
+              tint="systemUltraThinMaterialDark"
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
+          <View pointerEvents="none" style={styles.specularTop} />
+
           {state.routes.map((route, index) => {
             const { options } = descriptors[route.key];
             const isFocused = state.index === index;
@@ -68,7 +81,7 @@ export function FloatingGlassTabBar({
               active: 'ellipse',
               inactive: 'ellipse-outline',
             };
-            const iconColor = isFocused ? accent.color : colors.textSecondary;
+            const iconColor = isFocused ? colors.textPrimary : colors.textSecondary;
 
             const onPress = () => {
               const event = emitter.emit({
@@ -77,7 +90,7 @@ export function FloatingGlassTabBar({
                 canPreventDefault: true,
               });
               if (!isFocused && !event.defaultPrevented) {
-                Haptics.selectionAsync().catch(() => {});
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                 navigateToTab(route.key);
               }
             };
@@ -100,19 +113,21 @@ export function FloatingGlassTabBar({
                 onLongPress={onLongPress}
                 style={({ pressed }) => [
                   styles.tabItem,
-                  isFocused && {
-                    backgroundColor: accent.tint,
-                    borderColor: accent.borderStrong,
-                    borderWidth: StyleSheet.hairlineWidth,
-                    marginVertical: 1,
-                  },
+                  isFocused && [
+                    styles.tabItemActive,
+                    {
+                      backgroundColor: accent.tint,
+                      borderColor: accent.borderSubtle,
+                      shadowColor: accent.color,
+                    },
+                  ],
                   pressed && !isFocused && styles.tabPressed,
                 ]}
               >
                 <Ionicons
                   name={isFocused ? iconSpec.active : iconSpec.inactive}
-                  size={21}
-                  color={iconColor}
+                  size={20}
+                  color={isFocused ? accent.color : iconColor}
                 />
                 <Text
                   numberOfLines={1}
@@ -127,7 +142,7 @@ export function FloatingGlassTabBar({
               </Pressable>
             );
           })}
-        </LiquidGlassSurface>
+        </View>
       </View>
     </View>
   );
@@ -147,20 +162,35 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   dockWrap: {
-    marginHorizontal: spacing.lg,
-    borderRadius: 32,
+    marginHorizontal: 18,
+    borderRadius: 31,
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.45,
-    shadowRadius: 20,
-    elevation: 12,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.5,
+    shadowRadius: 24,
+    elevation: 14,
   },
-  pillBar: {
+  capsule: {
     height: 62,
+    borderRadius: 31,
+    borderWidth: 1,
+    borderColor: colors.glassSpecularBorder,
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     padding: 5,
     gap: 2,
+  },
+  capsuleGlass: {
+    backgroundColor: 'rgba(18, 18, 28, 0.56)',
+  },
+  specularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1,
+    backgroundColor: colors.glassTopHighlight,
   },
   tabItem: {
     flex: 1,
@@ -171,6 +201,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
     paddingHorizontal: spacing.xs,
+  },
+  tabItemActive: {
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.55,
+    shadowRadius: 12,
   },
   tabPressed: {
     opacity: 0.72,

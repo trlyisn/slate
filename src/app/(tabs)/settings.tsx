@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AuroraBackground } from '@/components/AuroraBackground';
 import { BackupModal } from '@/components/BackupModal';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { PinSetupModal } from '@/components/PinSetupModal';
@@ -192,7 +192,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <AmbientBackdrop />
+      <AuroraBackground />
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
@@ -222,7 +222,7 @@ export default function SettingsScreen() {
                 <View style={[styles.previewSwatch, { backgroundColor: accent.color }]} />
                 <View>
                   <Text style={styles.previewTitle}>{accent.label}</Text>
-                  <Text style={styles.previewSub}>Rich Tinted OLED · Liquid Glass</Text>
+                  <Text style={styles.previewSub}>Aurora UI · Frosted Glass</Text>
                 </View>
               </View>
               <LiquidGlassSurface

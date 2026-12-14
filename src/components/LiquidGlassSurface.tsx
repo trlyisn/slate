@@ -1,12 +1,6 @@
 import { BlurView } from 'expo-blur';
-import {
-  GlassView,
-  isGlassEffectAPIAvailable,
-  isLiquidGlassAvailable,
-} from 'expo-glass-effect';
 import React from 'react';
 import {
-  Platform,
   type StyleProp,
   StyleSheet,
   View,
@@ -16,22 +10,6 @@ import {
 import { useReduceTransparency } from '@/hooks/useReduceTransparency';
 import { colors, radii } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
-
-let cachedNativeSupport: boolean | null = null;
-
-function hasNativeLiquidGlass(): boolean {
-  if (cachedNativeSupport !== null) return cachedNativeSupport;
-  if (Platform.OS !== 'ios') {
-    cachedNativeSupport = false;
-    return false;
-  }
-  try {
-    cachedNativeSupport = Boolean(isLiquidGlassAvailable() && isGlassEffectAPIAvailable());
-  } catch {
-    cachedNativeSupport = false;
-  }
-  return cachedNativeSupport;
-}
 
 export interface LiquidGlassSurfaceProps {
   variant?: 'regular' | 'clear';
@@ -46,7 +24,6 @@ export interface LiquidGlassSurfaceProps {
 
 export function LiquidGlassSurface({
   variant = 'regular',
-  interactive = false,
   tinted = true,
   tintColor,
   borderColor,
@@ -57,8 +34,7 @@ export function LiquidGlassSurface({
   const accent = useAccent();
   const reduceTransparency = useReduceTransparency();
 
-  const resolvedGlassTint = tinted ? tintColor ?? accent.glassTint : undefined;
-  const resolvedFallbackTint = tinted ? tintColor ?? accent.glassFallbackTint : undefined;
+  const resolvedTint = tintColor ?? (tinted ? accent.glassFallbackTint : undefined);
 
   if (reduceTransparency) {
     return (
@@ -68,7 +44,7 @@ export function LiquidGlassSurface({
           {
             borderRadius,
             backgroundColor: accent.surfaceElevatedTint,
-            borderColor: borderColor ?? accent.borderSubtle,
+            borderColor: borderColor ?? colors.glassSpecularBorder,
           },
           style,
         ]}
@@ -78,43 +54,28 @@ export function LiquidGlassSurface({
     );
   }
 
-  if (hasNativeLiquidGlass()) {
-    return (
-      <GlassView
-        glassEffectStyle={variant}
-        isInteractive={interactive}
-        colorScheme="dark"
-        tintColor={resolvedGlassTint}
-        style={[{ borderRadius }, style]}
-      >
-        {children}
-      </GlassView>
-    );
-  }
-
   return (
     <View
       style={[
-        styles.fallbackOuter,
+        styles.outer,
         {
           borderRadius,
-          borderColor:
-            borderColor ?? (variant === 'clear' ? 'rgba(255, 255, 255, 0.22)' : accent.glassRim),
+          borderColor: borderColor ?? colors.glassSpecularBorder,
           backgroundColor:
-            variant === 'clear' ? 'rgba(14, 14, 18, 0.34)' : colors.glassFallbackFill,
+            variant === 'clear' ? 'rgba(12, 12, 20, 0.42)' : colors.glassSurface,
         },
         style,
       ]}
     >
       <BlurView
-        intensity={variant === 'clear' ? 48 : 74}
-        tint={variant === 'clear' ? 'systemUltraThinMaterialDark' : 'systemChromeMaterialDark'}
+        intensity={variant === 'clear' ? 42 : 68}
+        tint="systemUltraThinMaterialDark"
         style={StyleSheet.absoluteFill}
       />
-      {resolvedFallbackTint ? (
+      {resolvedTint ? (
         <View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: resolvedFallbackTint }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: resolvedTint }]}
         />
       ) : null}
       <View pointerEvents="none" style={styles.specularTop} />
@@ -128,7 +89,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: 'hidden',
   },
-  fallbackOuter: {
+  outer: {
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -138,6 +99,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: colors.glassTopHighlight,
   },
 });
