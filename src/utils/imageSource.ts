@@ -1,7 +1,7 @@
 const REDTUBE_REFERER = 'https://embed.redtube.com/';
 const REALBOORU_REFERER = 'https://realbooru.com/';
 export const REDGIFS_REFERER = 'https://www.redgifs.com/';
-export const REDGIFS_USER_AGENT = 'Slate/1.2 (iOS)';
+export const REDGIFS_USER_AGENT = 'Slate/1.3 (iOS)';
 
 export interface ThumbnailImageSource {
   uri: string;

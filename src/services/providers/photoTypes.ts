@@ -1,4 +1,7 @@
+import type { PhotoContentFilter } from '@/services/privacy/photoContentFilter';
 import type { ContentPreference } from './types';
+
+export type { PhotoContentFilter };
 
 export type PhotoSourceId = 'realbooru' | 'redgifs';
 export type PhotoProviderId = 'all' | PhotoSourceId;
@@ -25,6 +28,8 @@ export interface PhotoSearchParams {
   order?: RedgifsOrderOption;
   mediaFilter?: RedgifsMediaFilter;
   contentPreference?: ContentPreference;
+  photoContentFilter?: PhotoContentFilter;
+  strictPhotoShield?: boolean;
 }
 
 export interface PhotoSearchResult {

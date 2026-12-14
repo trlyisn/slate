@@ -5,6 +5,8 @@ import {
   ActivityIndicator,
   FlatList,
   Keyboard,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -19,12 +21,18 @@ import { AuroraSearchBar } from '@/components/AuroraSearchBar';
 import { AuroraSkeleton } from '@/components/AuroraSkeleton';
 import { FullscreenPhotoViewer } from '@/components/FullscreenPhotoViewer';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
+import { PhotoContentFilterSheet } from '@/components/PhotoContentFilterSheet';
 import { PhotoProviderSwitcher } from '@/components/PhotoProviderSwitcher';
 import { PhotoTile } from '@/components/PhotoTile';
+import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import {
   getDisplayProviderName,
   getDisplayTag,
 } from '@/services/privacy/kittenMode';
+import {
+  isPhotoTagSafeForFilter,
+  matchesPhotoContentFilter,
+} from '@/services/privacy/photoContentFilter';
 import { filterMutedPhotos } from '@/services/privacy/tagBlacklist';
 import {
   fetchPhotosByProvider,
@@ -36,6 +44,7 @@ import {
   type PhotoProviderId,
   type PhotoSourceId,
 } from '@/services/providers/photoTypes';
+import { resolveRealbooruFullImage } from '@/services/providers/realbooru';
 import {
   fetchRedgifsTrendingTags,
   REDGIFS_MEDIA_FILTER_OPTIONS,
@@ -72,14 +81,20 @@ export default function PhotosScreen() {
   const activePhotoProvider = usePhotosStore((s) => s.activePhotoProvider);
   const redgifsOrder = usePhotosStore((s) => s.redgifsOrder);
   const redgifsMediaFilter = usePhotosStore((s) => s.redgifsMediaFilter);
+  const photoContentFilter = usePhotosStore((s) => s.photoContentFilter);
+  const strictPhotoShield = usePhotosStore((s) => s.strictPhotoShield);
   const pendingSearchTag = usePhotosStore((s) => s.pendingSearchTag);
   const pendingSearchSource = usePhotosStore((s) => s.pendingSearchSource);
+  const toggleFavoritePhoto = usePhotosStore((s) => s.toggleFavoritePhoto);
+  const updatePhotoImageUrl = usePhotosStore((s) => s.updatePhotoImageUrl);
   const addRecentPhotoTag = usePhotosStore((s) => s.addRecentPhotoTag);
   const clearRecentPhotoTags = usePhotosStore((s) => s.clearRecentPhotoTags);
   const toggleGridColumns = usePhotosStore((s) => s.toggleGridColumns);
   const setActivePhotoProvider = usePhotosStore((s) => s.setActivePhotoProvider);
   const setRedgifsOrder = usePhotosStore((s) => s.setRedgifsOrder);
   const setRedgifsMediaFilter = usePhotosStore((s) => s.setRedgifsMediaFilter);
+  const setPhotoContentFilter = usePhotosStore((s) => s.setPhotoContentFilter);
+  const setStrictPhotoShield = usePhotosStore((s) => s.setStrictPhotoShield);
   const setPendingSearchTag = usePhotosStore((s) => s.setPendingSearchTag);
 
   const favoriteIds = useMemo(
@@ -98,6 +113,8 @@ export default function PhotosScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [trendingTags, setTrendingTags] = useState<string[]>([]);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [quickToast, setQuickToast] = useState<{ text: string; added: boolean } | null>(null);
 
   const [viewerState, setViewerState] = useState<{
     index: number;
@@ -108,19 +125,37 @@ export default function PhotosScreen() {
   const requestIdRef = useRef(0);
   const flatListRef = useRef<FlatList<PhotoItem>>(null);
   const mutedTagsRef = useRef(mutedTags);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     mutedTagsRef.current = mutedTags;
   }, [mutedTags]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   const usesRedgifs = activePhotoProvider !== 'realbooru';
   const effectivePrefKey = usesRedgifs ? contentPreference : 'standard';
-  const queryKey = `${activePhotoProvider}|${submittedQuery}|${mutedKey}|${redgifsOrder}|${redgifsMediaFilter}|${effectivePrefKey}`;
+  const queryKey = `${activePhotoProvider}|${submittedQuery}|${mutedKey}|${redgifsOrder}|${redgifsMediaFilter}|${photoContentFilter}|${strictPhotoShield ? 1 : 0}|${effectivePrefKey}`;
   const isRefreshingQuery = loadedKey !== null && loadedKey !== queryKey;
 
   const visiblePhotos = useMemo(
-    () => filterMutedPhotos(photos, mutedTags),
-    [photos, mutedTags],
+    () =>
+      filterMutedPhotos(photos, mutedTags).filter((photo) =>
+        matchesPhotoContentFilter(photo, photoContentFilter, strictPhotoShield),
+      ),
+    [photos, mutedTags, photoContentFilter, strictPhotoShield],
+  );
+
+  const safeTrendingTags = useMemo(
+    () =>
+      trendingTags.filter((tag) =>
+        isPhotoTagSafeForFilter(tag, photoContentFilter, strictPhotoShield),
+      ),
+    [trendingTags, photoContentFilter, strictPhotoShield],
   );
 
   useEffect(() => {
@@ -145,7 +180,7 @@ export default function PhotosScreen() {
       const reqId = ++requestIdRef.current;
       const targetQuery = queryOverride !== undefined ? queryOverride : submittedQuery;
       const targetMuted = mutedTagsRef.current;
-      const reqKey = `${activePhotoProvider}|${targetQuery}|${targetMuted.join(',')}|${redgifsOrder}|${redgifsMediaFilter}|${effectivePrefKey}`;
+      const reqKey = `${activePhotoProvider}|${targetQuery}|${targetMuted.join(',')}|${redgifsOrder}|${redgifsMediaFilter}|${photoContentFilter}|${strictPhotoShield ? 1 : 0}|${effectivePrefKey}`;
 
       if (mode === 'initial') setLoading(true);
       if (mode === 'refresh') setRefreshing(true);
@@ -161,6 +196,8 @@ export default function PhotosScreen() {
           order: redgifsOrder,
           mediaFilter: redgifsMediaFilter,
           contentPreference,
+          photoContentFilter,
+          strictPhotoShield,
         });
         if (reqId !== requestIdRef.current) return;
 
@@ -191,6 +228,8 @@ export default function PhotosScreen() {
       submittedQuery,
       redgifsOrder,
       redgifsMediaFilter,
+      photoContentFilter,
+      strictPhotoShield,
       contentPreference,
       effectivePrefKey,
     ],
@@ -210,6 +249,8 @@ export default function PhotosScreen() {
       order: redgifsOrder,
       mediaFilter: redgifsMediaFilter,
       contentPreference,
+      photoContentFilter,
+      strictPhotoShield,
     })
       .then((result) => {
         if (cancelled || reqId !== requestIdRef.current) return;
@@ -218,6 +259,7 @@ export default function PhotosScreen() {
         setHasMore(result.hasMore);
         setError(null);
         setLoadedKey(queryKey);
+        setShowScrollTop(false);
         flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
       })
       .catch((err) => {
@@ -239,6 +281,8 @@ export default function PhotosScreen() {
     mutedKey,
     redgifsOrder,
     redgifsMediaFilter,
+    photoContentFilter,
+    strictPhotoShield,
     contentPreference,
     queryKey,
   ]);
@@ -337,6 +381,38 @@ export default function PhotosScreen() {
     },
     [activePhotoProvider, setActivePhotoProvider, kittenMode, addRecentPhotoTag, incognitoMode],
   );
+
+  const handleQuickFavorite = useCallback(
+    (photo: PhotoItem) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      const added = toggleFavoritePhoto(photo);
+      if (added && photo.source === 'realbooru' && !photo.imageUrl.includes('/images/')) {
+        resolveRealbooruFullImage(photo.id).then((resolved) => {
+          if (resolved) updatePhotoImageUrl(photo.id, resolved);
+        });
+      }
+      setQuickToast({
+        text: added ? 'Saved photo to Library' : 'Removed from Saved',
+        added,
+      });
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => setQuickToast(null), 1800);
+    },
+    [toggleFavoritePhoto, updatePhotoImageUrl],
+  );
+
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const next = e.nativeEvent.contentOffset.y > 480;
+      setShowScrollTop((prev) => (prev === next ? prev : next));
+    },
+    [],
+  );
+
+  const handleScrollToTop = useCallback(() => {
+    flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    setShowScrollTop(false);
+  }, []);
 
   const handleProviderSelect = useCallback(
     (next: PhotoProviderId) => {
@@ -438,6 +514,18 @@ export default function PhotosScreen() {
             onSelect={handleProviderSelect}
           />
 
+          <PhotoContentFilterSheet
+            value={photoContentFilter}
+            strictShield={strictPhotoShield}
+            onChange={(next) => {
+              if (next !== photoContentFilter) {
+                setError(null);
+                setPhotoContentFilter(next);
+              }
+            }}
+            onToggleStrictShield={setStrictPhotoShield}
+          />
+
           {usesRedgifs ? (
             <>
               <View style={styles.filterDivider} />
@@ -516,10 +604,10 @@ export default function PhotosScreen() {
             </>
           ) : null}
 
-          {usesRedgifs && trendingTags.length > 0 ? (
+          {usesRedgifs && safeTrendingTags.length > 0 ? (
             <>
               <View style={styles.filterDivider} />
-              {trendingTags.map((tag) => {
+              {safeTrendingTags.map((tag) => {
                 const active = submittedQuery.toLowerCase() === tag.toLowerCase();
                 return (
                   <Pressable
@@ -637,6 +725,8 @@ export default function PhotosScreen() {
             { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
           ]}
           showsVerticalScrollIndicator={false}
+          scrollEventThrottle={32}
+          onScroll={handleScroll}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -657,6 +747,7 @@ export default function PhotosScreen() {
               bookmarked={favoriteIds.has(item.id)}
               showSourceBadge={activePhotoProvider === 'all'}
               onPress={handleOpenPhoto}
+              onLongPress={handleQuickFavorite}
             />
           )}
           ListEmptyComponent={
@@ -665,8 +756,8 @@ export default function PhotosScreen() {
               <Text style={styles.stateTitle}>No photos found</Text>
               <Text style={styles.stateText}>
                 {photos.length > 0 && visiblePhotos.length === 0
-                  ? 'All loaded photos matched your Muted Tags.'
-                  : 'Try another space-separated tag search or clear the filter.'}
+                  ? 'All loaded photos were hidden by your Photo Filter or Muted Tags.'
+                  : 'Try another tag search or adjust your Photo Filter.'}
               </Text>
             </View>
           }
@@ -679,6 +770,29 @@ export default function PhotosScreen() {
           }
         />
       )}
+
+      <ScrollToTopButton visible={showScrollTop} onPress={handleScrollToTop} />
+
+      {quickToast ? (
+        <View
+          style={[styles.toastWrap, { bottom: insets.bottom + TAB_BAR_CLEARANCE + 8 }]}
+          pointerEvents="none"
+        >
+          <LiquidGlassSurface
+            variant="regular"
+            borderRadius={radii.pill}
+            borderColor={accent.borderStrong}
+            style={styles.toastPill}
+          >
+            <Ionicons
+              name={quickToast.added ? 'bookmark' : 'bookmark-outline'}
+              size={15}
+              color={quickToast.added ? accent.color : colors.textSecondary}
+            />
+            <Text style={styles.toastText}>{quickToast.text}</Text>
+          </LiquidGlassSurface>
+        </View>
+      ) : null}
 
       <FullscreenPhotoViewer
         key={viewerState ? `viewer_${viewerState.token}` : 'viewer_closed'}
@@ -840,6 +954,25 @@ const styles = StyleSheet.create({
   footerLoader: {
     paddingVertical: spacing.lg,
     alignItems: 'center',
+  },
+  toastWrap: {
+    position: 'absolute',
+    left: spacing.lg,
+    right: spacing.lg,
+    alignItems: 'center',
+    zIndex: 30,
+  },
+  toastPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+  },
+  toastText: {
+    color: colors.textPrimary,
+    ...typography.footnote,
+    fontWeight: '600',
   },
   pressed: {
     opacity: 0.75,

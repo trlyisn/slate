@@ -1,3 +1,8 @@
+import {
+  getRedgifsContentFilterTag,
+  matchesPhotoContentFilter,
+  type PhotoContentFilter,
+} from '@/services/privacy/photoContentFilter';
 import { filterMutedPhotos } from '@/services/privacy/tagBlacklist';
 import { REDGIFS_USER_AGENT } from '@/utils/imageSource';
 import {
@@ -53,12 +58,32 @@ export interface RawRedgifsItem {
   width?: number | string;
   height?: number | string;
   tags?: unknown;
+  sexuality?: unknown;
+  niches?: unknown;
   urls?: {
     hd?: string;
     sd?: string;
     poster?: string;
     thumbnail?: string;
   };
+}
+
+function parseStringArray(value: unknown): string[] {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed ? [trimmed] : [];
+  }
+  if (Array.isArray(value)) {
+    const out: string[] = [];
+    for (const item of value) {
+      if (typeof item === 'string') {
+        const trimmed = item.trim();
+        if (trimmed) out.push(trimmed);
+      }
+    }
+    return out;
+  }
+  return [];
 }
 
 interface RawRedgifsSearchResponse {
@@ -253,6 +278,7 @@ function parseDim(val: number | string | undefined, fallback: number): number {
 export function buildRedgifsTagsParam(
   rawTags?: string,
   contentPreference?: ContentPreference,
+  photoContentFilter?: PhotoContentFilter,
 ): string {
   const seen = new Set<string>();
   const combined: string[] = [];
@@ -274,7 +300,13 @@ export function buildRedgifsTagsParam(
     }
   }
 
-  const prefTag = contentPreference ? CONTENT_PREF_TAG_MAP[contentPreference] : undefined;
+  const prefTag =
+    photoContentFilter !== undefined
+      ? getRedgifsContentFilterTag(photoContentFilter, combined.length > 0)
+      : contentPreference
+        ? CONTENT_PREF_TAG_MAP[contentPreference]
+        : undefined;
+
   if (prefTag) {
     const key = prefTag.toLowerCase();
     if (!seen.has(key)) {
@@ -359,22 +391,42 @@ export async function fetchRedgifsPhotos(
   const order: RedgifsOrderOption = params.order ?? 'trending';
   const mediaFilter: RedgifsMediaFilter = params.mediaFilter ?? 'all';
   const mutedTags = params.mutedTags ?? [];
-  const tagsParam = buildRedgifsTagsParam(params.tags, params.contentPreference);
+  const contentFilter: PhotoContentFilter = params.photoContentFilter ?? 'straight-sapphic';
+  const strictShield = params.strictPhotoShield ?? true;
+  const tagsParam = buildRedgifsTagsParam(
+    params.tags,
+    params.contentPreference,
+    contentFilter,
+  );
 
   const fetchSingleType = async (
     typeCode: 'i' | 'g',
     count: number,
   ): Promise<{ items: PhotoItem[]; hasMore: boolean }> => {
+    // Over-fetch when filtering so Straight / Sapphic grids still stay full
+    const fetchCount =
+      contentFilter === 'all' ? count : Math.min(60, Math.max(count * 2, 36));
     const query =
       `/gifs/search?order=${encodeURIComponent(order)}` +
-      `&count=${count}&page=${apiPage}&type=${typeCode}` +
+      `&count=${fetchCount}&page=${apiPage}&type=${typeCode}` +
       (tagsParam ? `&tags=${encodeURIComponent(tagsParam)}` : '');
 
     const res = await fetchRedgifsJson<RawRedgifsSearchResponse>(query);
     const rawList = Array.isArray(res.gifs) ? res.gifs : [];
-    const items = rawList
-      .map(normalizeRedgifsItem)
-      .filter((item): item is PhotoItem => item !== null);
+    const items: PhotoItem[] = [];
+    for (const raw of rawList) {
+      const normalized = normalizeRedgifsItem(raw);
+      if (!normalized) continue;
+      if (
+        !matchesPhotoContentFilter(normalized, contentFilter, strictShield, {
+          sexuality: parseStringArray(raw.sexuality),
+          niches: parseStringArray(raw.niches),
+        })
+      ) {
+        continue;
+      }
+      items.push(normalized);
+    }
     const hasMore =
       typeof res.pages === 'number' && typeof res.page === 'number'
         ? res.page < res.pages

@@ -289,6 +289,92 @@ describe('fetchRedgifsPhotos', () => {
     expect(result.items[1].kind).toBe('still');
     expect(result.hasMore).toBe(true); // 2 < 50 even though fewer than limit items returned
   });
+
+  it('filters gay, animated, and extreme items under default straight-sapphic filter and allows opt-in all', async () => {
+    const expSec = Math.floor(Date.now() / 1000) + 3600;
+    const payload = {
+      page: 1,
+      pages: 3,
+      gifs: [
+        {
+          id: 'keep_straight',
+          type: 2,
+          sexuality: ['straight'],
+          tags: ['Brunette', 'Selfie'],
+          urls: {
+            hd: 'https://media.redgifs.com/KeepStraight-large.jpg',
+            thumbnail: 'https://media.redgifs.com/KeepStraight-small.jpg',
+          },
+        },
+        {
+          id: 'keep_sapphic',
+          type: 2,
+          sexuality: ['lesbian'],
+          tags: ['Redhead'],
+          urls: {
+            hd: 'https://media.redgifs.com/KeepSapphic-large.jpg',
+            thumbnail: 'https://media.redgifs.com/KeepSapphic-small.jpg',
+          },
+        },
+        {
+          id: 'drop_gay',
+          type: 2,
+          sexuality: ['gay'],
+          tags: ['Amateur'],
+          urls: {
+            hd: 'https://media.redgifs.com/DropGay-large.jpg',
+            thumbnail: 'https://media.redgifs.com/DropGay-small.jpg',
+          },
+        },
+        {
+          id: 'drop_animated',
+          type: 2,
+          sexuality: ['animated'],
+          tags: ['3D'],
+          urls: {
+            hd: 'https://media.redgifs.com/DropAnim-large.jpg',
+            thumbnail: 'https://media.redgifs.com/DropAnim-small.jpg',
+          },
+        },
+        {
+          id: 'drop_extreme',
+          type: 2,
+          sexuality: ['straight'],
+          tags: ['Selfie', 'scat'],
+          urls: {
+            hd: 'https://media.redgifs.com/DropExtreme-large.jpg',
+            thumbnail: 'https://media.redgifs.com/DropExtreme-small.jpg',
+          },
+        },
+      ],
+    };
+
+    global.fetch = jest.fn(async (input) => {
+      const url = String(input);
+      if (url.includes('/auth/temporary')) {
+        return new Response(JSON.stringify({ token: makeFakeJwt({ exp: expSec }) }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify(payload), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const defaultRes = await fetchRedgifsPhotos({
+      page: 0,
+      limit: 20,
+      mediaFilter: 'photos',
+    });
+    expect(defaultRes.items.map((i) => i.id)).toEqual(['keep_straight', 'keep_sapphic']);
+
+    const allUnshieldedRes = await fetchRedgifsPhotos({
+      page: 0,
+      limit: 20,
+      mediaFilter: 'photos',
+      photoContentFilter: 'all',
+      strictPhotoShield: false,
+    });
+    expect(allUnshieldedRes.items).toHaveLength(5);
+  });
 });
 
 describe('fetchRedgifsTrendingTags', () => {

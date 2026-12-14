@@ -5,7 +5,7 @@ import pkg from './package.json';
 export default ({ config }: ConfigContext): ExpoConfig => {
   const appName = process.env.APP_NAME?.trim() || 'Slate';
   const bundleId = process.env.BUNDLE_ID?.trim() || 'com.personal.slate';
-  const fallbackVersion = pkg.version || '1.2.1';
+  const fallbackVersion = pkg.version || '1.3.0';
   const releaseLine = fallbackVersion.split('.').slice(0, 2).join('.');
   const rawBuildNumber = process.env.BUILD_NUMBER?.trim();
   const buildNumber = rawBuildNumber || '1';

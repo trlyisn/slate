@@ -14,7 +14,7 @@ on:
         default: 'com.personal.slate'
         type: string
       app_version:
-        description: 'Optional version override (leave blank for automatic 1.2.<run_number>)'
+        description: 'Optional version override (leave blank for automatic 1.3.<run_number>)'
         required: false
         default: ''
         type: string

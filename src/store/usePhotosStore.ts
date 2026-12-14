@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type {
+  PhotoContentFilter,
   PhotoItem,
   PhotoProviderId,
   PhotoSourceId,
@@ -28,6 +29,8 @@ export interface PhotosStore {
   activePhotoProvider: PhotoProviderId;
   redgifsOrder: RedgifsOrderOption;
   redgifsMediaFilter: RedgifsMediaFilter;
+  photoContentFilter: PhotoContentFilter;
+  strictPhotoShield: boolean;
   pendingSearchTag: string | null;
   pendingSearchSource: PhotoSourceId | null;
   toggleFavoritePhoto: (photo: PhotoItem) => boolean;
@@ -52,6 +55,8 @@ export interface PhotosStore {
   setActivePhotoProvider: (provider: PhotoProviderId) => void;
   setRedgifsOrder: (order: RedgifsOrderOption) => void;
   setRedgifsMediaFilter: (filter: RedgifsMediaFilter) => void;
+  setPhotoContentFilter: (filter: PhotoContentFilter) => void;
+  setStrictPhotoShield: (enabled: boolean) => void;
   setPendingSearchTag: (tag: string | null, source?: PhotoSourceId | null) => void;
   resetAll: () => void;
 }
@@ -65,6 +70,8 @@ const initialPersisted = {
   activePhotoProvider: 'all' as PhotoProviderId,
   redgifsOrder: 'trending' as RedgifsOrderOption,
   redgifsMediaFilter: 'all' as RedgifsMediaFilter,
+  photoContentFilter: 'straight-sapphic' as PhotoContentFilter,
+  strictPhotoShield: true,
 };
 
 function createPhotoCollectionId(): string {
@@ -313,6 +320,10 @@ export const usePhotosStore = create<PhotosStore>()(
 
       setRedgifsMediaFilter: (redgifsMediaFilter) => set({ redgifsMediaFilter }),
 
+      setPhotoContentFilter: (photoContentFilter) => set({ photoContentFilter }),
+
+      setStrictPhotoShield: (strictPhotoShield) => set({ strictPhotoShield }),
+
       setPendingSearchTag: (pendingSearchTag, source = null) =>
         set({ pendingSearchTag, pendingSearchSource: source }),
 
@@ -335,6 +346,8 @@ export const usePhotosStore = create<PhotosStore>()(
         activePhotoProvider: state.activePhotoProvider,
         redgifsOrder: state.redgifsOrder,
         redgifsMediaFilter: state.redgifsMediaFilter,
+        photoContentFilter: state.photoContentFilter,
+        strictPhotoShield: state.strictPhotoShield,
       }),
     },
   ),

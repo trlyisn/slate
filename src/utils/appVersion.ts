@@ -1,5 +1,5 @@
-export const APP_RELEASE_LINE = '1.2';
-export const DEFAULT_APP_VERSION = `${APP_RELEASE_LINE}.1`;
+export const APP_RELEASE_LINE = '1.3';
+export const DEFAULT_APP_VERSION = `${APP_RELEASE_LINE}.0`;
 
 export interface ResolveAppVersionOptions {
   appVersionEnv?: string | null;

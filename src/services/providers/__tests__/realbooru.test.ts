@@ -199,6 +199,48 @@ describe('fetchRealbooruPhotos', () => {
     });
     expect(result.items.map((item) => item.id)).toEqual(['1']);
   });
+
+  it('sends straight-sapphic exclusions and filters trans/femboy posts by default, while allowing opt-in all', async () => {
+    const requestedUrls: string[] = [];
+    global.fetch = jest.fn(async (input) => {
+      requestedUrls.push(String(input));
+      return new Response(
+        JSON.stringify([
+          {
+            id: 1,
+            directory: '01/02',
+            image: 'woman.jpg',
+            tags: '1girl solo model',
+          },
+          {
+            id: 2,
+            directory: '01/02',
+            image: 'trans.jpg',
+            tags: '3trans transgender selfie',
+          },
+          {
+            id: 3,
+            directory: '01/02',
+            image: 'femboy.jpg',
+            tags: '1boy femboy male_only',
+          },
+        ]),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+
+    const filtered = await fetchRealbooruPhotos({ page: 0, limit: 30 });
+    expect(filtered.items.map((item) => item.id)).toEqual(['1']);
+    expect(decodeURIComponent(requestedUrls[0])).toContain('-transgender');
+    expect(decodeURIComponent(requestedUrls[0])).toContain('-femboy');
+
+    const optInAll = await fetchRealbooruPhotos({
+      page: 0,
+      limit: 30,
+      photoContentFilter: 'all',
+    });
+    expect(optInAll.items.map((item) => item.id)).toEqual(['1', '2', '3']);
+  });
 });
 
 describe('getPhotoImageSource', () => {

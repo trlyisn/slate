@@ -1,4 +1,9 @@
 import {
+  getRealbooruContentFilterTokens,
+  matchesPhotoContentFilter,
+  type PhotoContentFilter,
+} from '@/services/privacy/photoContentFilter';
+import {
   filterMutedPhotos,
   MAX_QUERY_MUTED_TAGS,
   normalizeMutedTag,
@@ -42,6 +47,7 @@ export function resetRealbooruRuntimeCache(): void {
 export function buildRealbooruTagsQuery(
   rawTags?: string,
   mutedTags?: readonly string[],
+  photoContentFilter?: PhotoContentFilter,
 ): string {
   const userTokens = (rawTags ?? '')
     .trim()
@@ -56,6 +62,29 @@ export function buildRealbooruTagsQuery(
     if (!seen.has(key)) {
       seen.add(key);
       combined.push(token);
+    }
+  }
+
+  if (photoContentFilter !== undefined) {
+    const hasUserQuery = userTokens.some((token) => !token.startsWith('-'));
+    const { include, exclude } = getRealbooruContentFilterTokens(
+      photoContentFilter,
+      hasUserQuery,
+    );
+    for (const token of include) {
+      const key = token.toLowerCase();
+      if (!seen.has(key) && !seen.has(`-${key}`)) {
+        seen.add(key);
+        combined.push(token);
+      }
+    }
+    for (const negToken of exclude) {
+      const key = negToken.toLowerCase();
+      const positive = key.slice(1);
+      if (!seen.has(positive) && !seen.has(key)) {
+        seen.add(key);
+        combined.push(negToken);
+      }
     }
   }
 
@@ -291,7 +320,15 @@ export async function fetchRealbooruPhotos(
   const page = Math.max(0, Math.floor(params.page));
   const limit = params.limit ?? 30;
   const mutedTags = params.mutedTags ?? [];
-  const effectiveTags = buildRealbooruTagsQuery(params.tags, mutedTags);
+  const contentFilter: PhotoContentFilter = params.photoContentFilter ?? 'straight-sapphic';
+  const strictShield = params.strictPhotoShield ?? true;
+  const effectiveTags = buildRealbooruTagsQuery(params.tags, mutedTags, contentFilter);
+
+  const applyFilters = (list: PhotoItem[]): PhotoItem[] =>
+    filterMutedPhotos(
+      list.filter((item) => matchesPhotoContentFilter(item, contentFilter, strictShield)),
+      mutedTags,
+    );
 
   if (!dapiKnownOffline) {
     const apiUrl =
@@ -312,11 +349,10 @@ export async function fetchRealbooruPhotos(
               ? ((parsed as { post: RawRealbooruPost[] }).post)
               : [];
 
-          const items = filterMutedPhotos(
+          const items = applyFilters(
             list
               .map(normalizeRealbooruJsonPost)
               .filter((item): item is PhotoItem => item !== null),
-            mutedTags,
           );
 
           return {
@@ -340,7 +376,7 @@ export async function fetchRealbooruPhotos(
   const htmlResult = await fetchFromHtmlList(page, effectiveTags);
   return {
     ...htmlResult,
-    items: filterMutedPhotos(htmlResult.items, mutedTags),
+    items: applyFilters(htmlResult.items),
   };
 }
 

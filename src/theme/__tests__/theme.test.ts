@@ -92,23 +92,23 @@ describe('accent themes', () => {
 
 describe('app versioning', () => {
   it('formats version and build number cleanly', () => {
-    expect(formatAppVersionDisplay('1.2.1', '42')).toBe('1.2.1 (42)');
-    expect(formatAppVersionDisplay('1.2.1', undefined)).toBe('1.2.1');
-    expect(formatAppVersionDisplay('1.2.1', '   ')).toBe('1.2.1');
+    expect(formatAppVersionDisplay('1.3.0', '42')).toBe('1.3.0 (42)');
+    expect(formatAppVersionDisplay('1.3.0', undefined)).toBe('1.3.0');
+    expect(formatAppVersionDisplay('1.3.0', '   ')).toBe('1.3.0');
     expect(formatAppVersionDisplay(undefined, undefined)).toBe(DEFAULT_APP_VERSION);
   });
 
   it('resolves automatic minor versions from build number with optional override', () => {
-    expect(APP_RELEASE_LINE).toBe('1.2');
+    expect(APP_RELEASE_LINE).toBe('1.3');
     expect(
       resolveAppVersion({ appVersionEnv: '', buildNumberEnv: '7' }),
-    ).toBe('1.2.7');
+    ).toBe('1.3.7');
     expect(
       resolveAppVersion({ appVersionEnv: undefined, buildNumberEnv: '42' }),
-    ).toBe('1.2.42');
+    ).toBe('1.3.42');
     expect(
-      resolveAppVersion({ appVersionEnv: '1.3.0', buildNumberEnv: '7' }),
-    ).toBe('1.3.0');
+      resolveAppVersion({ appVersionEnv: '1.4.0', buildNumberEnv: '7' }),
+    ).toBe('1.4.0');
     expect(
       resolveAppVersion({ appVersionEnv: undefined, buildNumberEnv: undefined }),
     ).toBe(DEFAULT_APP_VERSION);
@@ -119,15 +119,15 @@ describe('app versioning', () => {
       resolveAppVersion({
         appVersionEnv: '',
         buildNumberEnv: '12',
-        releaseLine: '1.3',
+        releaseLine: '1.4',
       }),
-    ).toBe('1.3.12');
+    ).toBe('1.4.12');
   });
 
   it('matches package.json version', () => {
     const pkgPath = path.resolve(__dirname, '../../../package.json');
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version: string };
     expect(pkg.version).toBe(DEFAULT_APP_VERSION);
-    expect(DEFAULT_APP_VERSION).toBe('1.2.1');
+    expect(DEFAULT_APP_VERSION).toBe('1.3.0');
   });
 });

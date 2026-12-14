@@ -2,11 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
   Modal,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +24,7 @@ import { CollectionSheet } from '@/components/CollectionSheet';
 import { FullscreenPhotoViewer } from '@/components/FullscreenPhotoViewer';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { PhotoTile } from '@/components/PhotoTile';
+import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { VideoCard } from '@/components/VideoCard';
 import {
   getDisplayCollectionName,
@@ -108,6 +111,24 @@ export default function LibraryScreen() {
   const [editingPhotoCollection, setEditingPhotoCollection] =
     useState<PhotoCollection | null>(null);
   const [collectionName, setCollectionName] = useState('');
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  const photosListRef = useRef<FlatList<PhotoItem>>(null);
+  const videosListRef = useRef<FlatList<MediaItem>>(null);
+
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = e.nativeEvent.contentOffset.y > 480;
+    setShowScrollTop((prev) => (prev === next ? prev : next));
+  }, []);
+
+  const handleScrollToTop = useCallback(() => {
+    if (mediaTab === 'photos' && photoSegment === 'saved') {
+      photosListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    } else if (mediaTab === 'videos' && segment === 'saved') {
+      videosListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }
+    setShowScrollTop(false);
+  }, [mediaTab, photoSegment, segment]);
 
   const modalVisible =
     modalState !== null &&
@@ -340,6 +361,7 @@ export default function LibraryScreen() {
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                   setMediaTab(tab);
+                  setShowScrollTop(false);
                 }}
                 style={({ pressed }) => [
                   styles.mediaPill,
@@ -393,6 +415,7 @@ export default function LibraryScreen() {
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                     setSegment(seg.key);
+                    setShowScrollTop(false);
                   }}
                 >
                   <Text
@@ -429,6 +452,7 @@ export default function LibraryScreen() {
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                     setPhotoSegment(seg.key);
+                    setShowScrollTop(false);
                   }}
                 >
                   <Text
@@ -501,11 +525,14 @@ export default function LibraryScreen() {
             </View>
           ) : null}
           <FlatList
+            ref={photosListRef}
             key="library-photos-2col"
             data={filteredPhotos}
             numColumns={2}
             keyExtractor={(item: PhotoItem) => getPhotoKey(item.source, item.id)}
             columnWrapperStyle={styles.gridRow}
+            scrollEventThrottle={32}
+            onScroll={handleScroll}
             contentContainerStyle={[
               styles.listContent,
               { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
@@ -737,11 +764,14 @@ export default function LibraryScreen() {
             </View>
           ) : null}
           <FlatList
+            ref={videosListRef}
             key={layoutMode}
             data={filteredBookmarks}
             numColumns={layoutMode === 'grid' ? 2 : 1}
             keyExtractor={(item) => getMediaKey(item.providerId, item.id)}
             columnWrapperStyle={layoutMode === 'grid' ? styles.gridRow : undefined}
+            scrollEventThrottle={32}
+            onScroll={handleScroll}
             contentContainerStyle={[
               styles.listContent,
               { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
@@ -1006,6 +1036,15 @@ export default function LibraryScreen() {
           }
         />
       ) : null}
+
+      <ScrollToTopButton
+        visible={
+          showScrollTop &&
+          ((mediaTab === 'photos' && photoSegment === 'saved') ||
+            (mediaTab === 'videos' && segment === 'saved'))
+        }
+        onPress={handleScrollToTop}
+      />
 
       <FullscreenPhotoViewer
         key={photoViewerState ? `lib_viewer_${photoViewerState.token}` : 'lib_viewer_closed'}

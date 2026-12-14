@@ -7,6 +7,8 @@ import {
   Animated,
   FlatList,
   Keyboard,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +25,7 @@ import { FilterBar } from '@/components/FilterBar';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { MatrixRainOverlay } from '@/components/MatrixRainOverlay';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
+import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { VideoCard } from '@/components/VideoCard';
 import { detectSearchEasterEgg } from '@/services/easterEggs/searchTricks';
 import {
@@ -117,6 +120,7 @@ export default function SearchScreen() {
     session: number;
   }>({ item: null, session: -1 });
   const [loadedKey, setLoadedKey] = useState('');
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   const [matrixVisible, setMatrixVisible] = useState(false);
   const [easterToast, setEasterToast] = useState<string | null>(null);
@@ -124,6 +128,7 @@ export default function SearchScreen() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const requestIdRef = useRef(0);
+  const flatListRef = useRef<FlatList<MediaItem>>(null);
   const searchKey = submittedQuery
     ? `${provider.id}|${submittedQuery}|${effectiveSort}|${hdOnly}|${contentPreference}`
     : '';
@@ -307,7 +312,18 @@ export default function SearchScreen() {
     setItems([]);
     setError(null);
     setLoadedKey('');
+    setShowScrollTop(false);
   };
+
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = e.nativeEvent.contentOffset.y > 480;
+    setShowScrollTop((prev) => (prev === next ? prev : next));
+  }, []);
+
+  const handleScrollToTop = useCallback(() => {
+    flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    setShowScrollTop(false);
+  }, []);
 
   const handleOpenItem = useCallback(
     (item: MediaItem) => {
@@ -535,6 +551,7 @@ export default function SearchScreen() {
         <AuroraSkeleton mode={layoutMode} />
       ) : (
         <FlatList
+          ref={flatListRef}
           key={layoutMode}
           data={visibleItems}
           numColumns={layoutMode === 'grid' ? 2 : 1}
@@ -545,6 +562,8 @@ export default function SearchScreen() {
             { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
           ]}
           keyboardDismissMode="on-drag"
+          scrollEventThrottle={32}
+          onScroll={handleScroll}
           onEndReachedThreshold={0.45}
           onEndReached={() => {
             if (!loadingMore && !loading && hasMore && items.length > 0) {
@@ -587,6 +606,11 @@ export default function SearchScreen() {
           }
         />
       )}
+
+      <ScrollToTopButton
+        visible={Boolean(submittedQuery) && !error && !isRefreshingSearch && showScrollTop}
+        onPress={handleScrollToTop}
+      />
 
       <MatrixRainOverlay
         visible={matrixVisible}

@@ -5,6 +5,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -19,6 +21,7 @@ import { CollectionSheet } from '@/components/CollectionSheet';
 import { FilterBar } from '@/components/FilterBar';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
+import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { VideoCard } from '@/components/VideoCard';
 import {
   getDisplayContentPreferenceLabel,
@@ -111,6 +114,7 @@ export default function FeedScreen() {
     session: number;
   }>({ item: null, session: -1 });
   const [loadedKey, setLoadedKey] = useState('');
+  const [showScrollTop, setShowScrollTop] = useState(false);
   const requestIdRef = useRef(0);
   const flatListRef = useRef<FlatList<MediaItem>>(null);
   const brandTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
@@ -197,6 +201,7 @@ export default function FeedScreen() {
         setHasMore(result.hasMore);
         setError(null);
         setLoadedKey(fetchKey);
+        setShowScrollTop(false);
         flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
       })
       .catch((err) => {
@@ -212,6 +217,16 @@ export default function FeedScreen() {
       cancelled = true;
     };
   }, [provider, effectiveSort, hdOnly, contentPreference, activeTag, fetchKey]);
+
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = e.nativeEvent.contentOffset.y > 480;
+    setShowScrollTop((prev) => (prev === next ? prev : next));
+  }, []);
+
+  const handleScrollToTop = useCallback(() => {
+    flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    setShowScrollTop(false);
+  }, []);
 
   const handleOpenItem = useCallback(
     (item: MediaItem) => {
@@ -440,6 +455,8 @@ export default function FeedScreen() {
             { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
           ]}
           showsVerticalScrollIndicator={false}
+          scrollEventThrottle={32}
+          onScroll={handleScroll}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -489,6 +506,8 @@ export default function FeedScreen() {
           }
         />
       )}
+
+      <ScrollToTopButton visible={showScrollTop} onPress={handleScrollToTop} />
 
       <CollectionSheet
         key={collectionState.session}
