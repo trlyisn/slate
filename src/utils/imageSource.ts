@@ -1,5 +1,7 @@
 const REDTUBE_REFERER = 'https://embed.redtube.com/';
 const REALBOORU_REFERER = 'https://realbooru.com/';
+export const REDGIFS_REFERER = 'https://www.redgifs.com/';
+export const REDGIFS_USER_AGENT = 'Slate/1.2 (iOS)';
 
 export interface ThumbnailImageSource {
   uri: string;
@@ -7,8 +9,8 @@ export interface ThumbnailImageSource {
 }
 
 /**
- * RedTube's `pix-cdn77.rdtcdn.com` poster CDN and Realbooru's image/thumbnail CDN
- * require matching Referer headers to avoid hotlink rejections.
+ * RedTube's `pix-cdn77.rdtcdn.com`, Realbooru's image/thumbnail CDN, and
+ * RedGIFs' `media.redgifs.com` CDN expect consistent Referer / User-Agent headers.
  */
 export function getThumbnailImageSource(
   uri: string,
@@ -20,6 +22,12 @@ export function getThumbnailImageSource(
   if (providerId === 'realbooru') {
     return { uri, headers: { Referer: REALBOORU_REFERER } };
   }
+  if (providerId === 'redgifs') {
+    return {
+      uri,
+      headers: { Referer: REDGIFS_REFERER, 'User-Agent': REDGIFS_USER_AGENT },
+    };
+  }
   try {
     const host = new URL(uri).hostname.toLowerCase();
     if (host === 'rdtcdn.com' || host.endsWith('.rdtcdn.com')) {
@@ -27,6 +35,12 @@ export function getThumbnailImageSource(
     }
     if (host === 'realbooru.com' || host.endsWith('.realbooru.com')) {
       return { uri, headers: { Referer: REALBOORU_REFERER } };
+    }
+    if (host === 'redgifs.com' || host.endsWith('.redgifs.com')) {
+      return {
+        uri,
+        headers: { Referer: REDGIFS_REFERER, 'User-Agent': REDGIFS_USER_AGENT },
+      };
     }
   } catch {
     // Non-URL or relative URI — return without extra headers

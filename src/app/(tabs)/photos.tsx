@@ -19,13 +19,28 @@ import { AuroraSearchBar } from '@/components/AuroraSearchBar';
 import { AuroraSkeleton } from '@/components/AuroraSkeleton';
 import { FullscreenPhotoViewer } from '@/components/FullscreenPhotoViewer';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
+import { PhotoProviderSwitcher } from '@/components/PhotoProviderSwitcher';
 import { PhotoTile } from '@/components/PhotoTile';
-import { getDisplayTag } from '@/services/privacy/kittenMode';
+import {
+  getDisplayProviderName,
+  getDisplayTag,
+} from '@/services/privacy/kittenMode';
 import { filterMutedPhotos } from '@/services/privacy/tagBlacklist';
 import {
-  fetchRealbooruPhotos,
+  fetchPhotosByProvider,
+  getPhotoProviderMeta,
+} from '@/services/providers/photoRegistry';
+import {
+  getPhotoKey,
   type PhotoItem,
-} from '@/services/providers/realbooru';
+  type PhotoProviderId,
+  type PhotoSourceId,
+} from '@/services/providers/photoTypes';
+import {
+  fetchRedgifsTrendingTags,
+  REDGIFS_MEDIA_FILTER_OPTIONS,
+  REDGIFS_ORDER_OPTIONS,
+} from '@/services/providers/redgifs';
 import { usePhotosStore } from '@/store/usePhotosStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -47,16 +62,24 @@ export default function PhotosScreen() {
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const mutedTags = useSettingsStore((s) => s.mutedTags);
+  const contentPreference = useSettingsStore((s) => s.contentPreference);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
   const mutedKey = mutedTags.join(',');
 
   const favoritePhotos = usePhotosStore((s) => s.favoritePhotos);
   const recentPhotoTags = usePhotosStore((s) => s.recentPhotoTags);
   const gridColumns = usePhotosStore((s) => s.gridColumns);
+  const activePhotoProvider = usePhotosStore((s) => s.activePhotoProvider);
+  const redgifsOrder = usePhotosStore((s) => s.redgifsOrder);
+  const redgifsMediaFilter = usePhotosStore((s) => s.redgifsMediaFilter);
   const pendingSearchTag = usePhotosStore((s) => s.pendingSearchTag);
+  const pendingSearchSource = usePhotosStore((s) => s.pendingSearchSource);
   const addRecentPhotoTag = usePhotosStore((s) => s.addRecentPhotoTag);
   const clearRecentPhotoTags = usePhotosStore((s) => s.clearRecentPhotoTags);
   const toggleGridColumns = usePhotosStore((s) => s.toggleGridColumns);
+  const setActivePhotoProvider = usePhotosStore((s) => s.setActivePhotoProvider);
+  const setRedgifsOrder = usePhotosStore((s) => s.setRedgifsOrder);
+  const setRedgifsMediaFilter = usePhotosStore((s) => s.setRedgifsMediaFilter);
   const setPendingSearchTag = usePhotosStore((s) => s.setPendingSearchTag);
 
   const favoriteIds = useMemo(
@@ -74,6 +97,7 @@ export default function PhotosScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [trendingTags, setTrendingTags] = useState<string[]>([]);
 
   const [viewerState, setViewerState] = useState<{
     index: number;
@@ -89,13 +113,28 @@ export default function PhotosScreen() {
     mutedTagsRef.current = mutedTags;
   }, [mutedTags]);
 
-  const queryKey = `${submittedQuery}|${mutedKey}`;
+  const usesRedgifs = activePhotoProvider !== 'realbooru';
+  const effectivePrefKey = usesRedgifs ? contentPreference : 'standard';
+  const queryKey = `${activePhotoProvider}|${submittedQuery}|${mutedKey}|${redgifsOrder}|${redgifsMediaFilter}|${effectivePrefKey}`;
   const isRefreshingQuery = loadedKey !== null && loadedKey !== queryKey;
 
   const visiblePhotos = useMemo(
     () => filterMutedPhotos(photos, mutedTags),
     [photos, mutedTags],
   );
+
+  useEffect(() => {
+    if (!usesRedgifs) return;
+    let cancelled = false;
+    fetchRedgifsTrendingTags().then((tags) => {
+      if (!cancelled && tags.length > 0) {
+        setTrendingTags(tags);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [usesRedgifs]);
 
   const loadPage = useCallback(
     async (
@@ -106,7 +145,7 @@ export default function PhotosScreen() {
       const reqId = ++requestIdRef.current;
       const targetQuery = queryOverride !== undefined ? queryOverride : submittedQuery;
       const targetMuted = mutedTagsRef.current;
-      const reqKey = `${targetQuery}|${targetMuted.join(',')}`;
+      const reqKey = `${activePhotoProvider}|${targetQuery}|${targetMuted.join(',')}|${redgifsOrder}|${redgifsMediaFilter}|${effectivePrefKey}`;
 
       if (mode === 'initial') setLoading(true);
       if (mode === 'refresh') setRefreshing(true);
@@ -114,18 +153,24 @@ export default function PhotosScreen() {
       setError(null);
 
       try {
-        const result = await fetchRealbooruPhotos({
+        const result = await fetchPhotosByProvider(activePhotoProvider, {
           page: targetPage,
           limit: 30,
           tags: targetQuery,
           mutedTags: targetMuted,
+          order: redgifsOrder,
+          mediaFilter: redgifsMediaFilter,
+          contentPreference,
         });
         if (reqId !== requestIdRef.current) return;
 
         setPhotos((prev) => {
           if (targetPage === 0) return result.items;
-          const seen = new Set(prev.map((p) => p.id));
-          return [...prev, ...result.items.filter((p) => !seen.has(p.id))];
+          const seen = new Set(prev.map((p) => getPhotoKey(p.source, p.id)));
+          return [
+            ...prev,
+            ...result.items.filter((p) => !seen.has(getPhotoKey(p.source, p.id))),
+          ];
         });
         setPage(result.page);
         setHasMore(result.hasMore);
@@ -141,20 +186,30 @@ export default function PhotosScreen() {
         }
       }
     },
-    [submittedQuery],
+    [
+      activePhotoProvider,
+      submittedQuery,
+      redgifsOrder,
+      redgifsMediaFilter,
+      contentPreference,
+      effectivePrefKey,
+    ],
   );
 
-  // Initial, tag-change, and muted-tag-change fetch
+  // Initial, provider, tag, order, media-filter, content-preference, and muted-tag fetch
   useEffect(() => {
     const reqId = ++requestIdRef.current;
     let cancelled = false;
     const activeMuted = mutedKey ? mutedKey.split(',') : [];
 
-    fetchRealbooruPhotos({
+    fetchPhotosByProvider(activePhotoProvider, {
       page: 0,
       limit: 30,
       tags: submittedQuery,
       mutedTags: activeMuted,
+      order: redgifsOrder,
+      mediaFilter: redgifsMediaFilter,
+      contentPreference,
     })
       .then((result) => {
         if (cancelled || reqId !== requestIdRef.current) return;
@@ -178,18 +233,34 @@ export default function PhotosScreen() {
     return () => {
       cancelled = true;
     };
-  }, [submittedQuery, mutedKey, queryKey]);
+  }, [
+    activePhotoProvider,
+    submittedQuery,
+    mutedKey,
+    redgifsOrder,
+    redgifsMediaFilter,
+    contentPreference,
+    queryKey,
+  ]);
 
   // Consume tag search jumped from Library's fullscreen photo viewer
   useEffect(() => {
     if (!pendingSearchTag) return;
     let cancelled = false;
     const tag = pendingSearchTag.trim();
-    setPendingSearchTag(null);
+    const targetSource = pendingSearchSource;
+    setPendingSearchTag(null, null);
     if (!tag) return;
 
     Promise.resolve().then(() => {
       if (cancelled) return;
+      if (
+        targetSource &&
+        activePhotoProvider !== 'all' &&
+        activePhotoProvider !== targetSource
+      ) {
+        setActivePhotoProvider(targetSource);
+      }
       setInputText(kittenMode ? getDisplayTag(tag, true) : tag);
       addRecentPhotoTag(tag, incognitoMode);
       setError(null);
@@ -199,7 +270,16 @@ export default function PhotosScreen() {
     return () => {
       cancelled = true;
     };
-  }, [pendingSearchTag, setPendingSearchTag, kittenMode, addRecentPhotoTag, incognitoMode]);
+  }, [
+    pendingSearchTag,
+    pendingSearchSource,
+    activePhotoProvider,
+    setActivePhotoProvider,
+    setPendingSearchTag,
+    kittenMode,
+    addRecentPhotoTag,
+    incognitoMode,
+  ]);
 
   const handleSubmit = (raw?: string) => {
     const query = (raw ?? inputText).trim();
@@ -226,7 +306,8 @@ export default function PhotosScreen() {
 
   const handleOpenPhoto = useCallback(
     (photo: PhotoItem) => {
-      const idx = visiblePhotos.findIndex((p) => p.id === photo.id);
+      const targetKey = getPhotoKey(photo.source, photo.id);
+      const idx = visiblePhotos.findIndex((p) => getPhotoKey(p.source, p.id) === targetKey);
       if (idx === -1) return;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       setViewerState({ index: idx, session: lockSessionId, token: Date.now() });
@@ -243,17 +324,36 @@ export default function PhotosScreen() {
   }, [visiblePhotos.length, lockSessionId]);
 
   const handleSelectViewerTag = useCallback(
-    (tag: string) => {
+    (tag: string, source?: PhotoSourceId) => {
       const trimmed = tag.trim();
       if (!trimmed) return;
+      if (source && activePhotoProvider !== 'all' && activePhotoProvider !== source) {
+        setActivePhotoProvider(source);
+      }
       setInputText(kittenMode ? getDisplayTag(trimmed, true) : trimmed);
       addRecentPhotoTag(trimmed, incognitoMode);
       setError(null);
       setSubmittedQuery(trimmed);
     },
-    [kittenMode, addRecentPhotoTag, incognitoMode],
+    [activePhotoProvider, setActivePhotoProvider, kittenMode, addRecentPhotoTag, incognitoMode],
   );
 
+  const handleProviderSelect = useCallback(
+    (next: PhotoProviderId) => {
+      if (next === activePhotoProvider) return;
+      setError(null);
+      setLoading(true);
+      setActivePhotoProvider(next);
+    },
+    [activePhotoProvider, setActivePhotoProvider],
+  );
+
+  const activeProviderMeta = getPhotoProviderMeta(activePhotoProvider);
+  const activeProviderDisplayName = getDisplayProviderName(
+    activePhotoProvider === 'all' ? 'all-photos' : activePhotoProvider,
+    activeProviderMeta.name,
+    kittenMode,
+  );
   const showRecentRow = !incognitoMode && !kittenMode && recentPhotoTags.length > 0;
 
   return (
@@ -317,10 +417,140 @@ export default function PhotosScreen() {
           onClear={handleClear}
           placeholder={
             kittenMode
-              ? 'Search cozy tags (e.g. sunbeam naps)…'
-              : 'Search tags (e.g. tag1 tag2)…'
+              ? `Search ${activeProviderDisplayName}…`
+              : activePhotoProvider === 'realbooru'
+                ? 'Search Realbooru tags (tag1 tag2)…'
+                : activePhotoProvider === 'redgifs'
+                  ? 'Search RedGIFs tags (e.g. blonde, tattoo)…'
+                  : 'Search All Photos tags…'
           }
         />
+      </View>
+
+      <View style={styles.filterBarWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterBarRow}
+        >
+          <PhotoProviderSwitcher
+            activeProviderId={activePhotoProvider}
+            onSelect={handleProviderSelect}
+          />
+
+          {usesRedgifs ? (
+            <>
+              <View style={styles.filterDivider} />
+              {REDGIFS_MEDIA_FILTER_OPTIONS.map((opt) => {
+                const active = redgifsMediaFilter === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    style={({ pressed }) => [
+                      styles.filterChip,
+                      active
+                        ? {
+                            backgroundColor: accent.tintStrong,
+                            borderColor: accent.borderStrong,
+                          }
+                        : styles.chipGlass,
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                      if (opt.key !== redgifsMediaFilter) {
+                        setError(null);
+                        setRedgifsMediaFilter(opt.key);
+                      }
+                    }}
+                  >
+                    {!active ? <View pointerEvents="none" style={styles.chipTopHighlight} /> : null}
+                    <Text
+                      style={[
+                        styles.tagChipText,
+                        active && { color: colors.textPrimary, fontWeight: '700' },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+
+              <View style={styles.filterDivider} />
+              {REDGIFS_ORDER_OPTIONS.map((opt) => {
+                const active = redgifsOrder === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    style={({ pressed }) => [
+                      styles.filterChip,
+                      active
+                        ? {
+                            backgroundColor: accent.color,
+                            borderColor: accent.color,
+                          }
+                        : styles.chipGlass,
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                      if (opt.key !== redgifsOrder) {
+                        setError(null);
+                        setRedgifsOrder(opt.key);
+                      }
+                    }}
+                  >
+                    {!active ? <View pointerEvents="none" style={styles.chipTopHighlight} /> : null}
+                    <Text
+                      style={[
+                        styles.tagChipText,
+                        active && { color: accent.onAccent, fontWeight: '700' },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </>
+          ) : null}
+
+          {usesRedgifs && trendingTags.length > 0 ? (
+            <>
+              <View style={styles.filterDivider} />
+              {trendingTags.map((tag) => {
+                const active = submittedQuery.toLowerCase() === tag.toLowerCase();
+                return (
+                  <Pressable
+                    key={`trend_${tag}`}
+                    style={({ pressed }) => [
+                      styles.filterChip,
+                      active
+                        ? { backgroundColor: accent.tintStrong, borderColor: accent.borderStrong }
+                        : styles.chipGlass,
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                      handleSubmit(tag);
+                    }}
+                  >
+                    {!active ? <View pointerEvents="none" style={styles.chipTopHighlight} /> : null}
+                    <Text
+                      style={[
+                        styles.tagChipText,
+                        active && { color: accent.color, fontWeight: '700' },
+                      ]}
+                    >
+                      #{getDisplayTag(tag, kittenMode)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </>
+          ) : null}
+        </ScrollView>
       </View>
 
       {showRecentRow ? (
@@ -380,7 +610,7 @@ export default function PhotosScreen() {
         <View style={styles.center}>
           <Ionicons name="cloud-offline-outline" size={38} color={accent.color} />
           <Text style={styles.stateTitle}>
-            {kittenMode ? 'Could not reach Cozy Gallery' : 'Could not reach Realbooru'}
+            Could not reach {activeProviderDisplayName}
           </Text>
           <Text style={styles.stateText}>{error}</Text>
           <Pressable
@@ -400,7 +630,7 @@ export default function PhotosScreen() {
           key={`photos-cols-${gridColumns}`}
           data={visiblePhotos}
           numColumns={gridColumns}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => getPhotoKey(item.source, item.id)}
           columnWrapperStyle={gridColumns === 3 ? styles.gridRowCompact : styles.gridRow}
           contentContainerStyle={[
             styles.listContent,
@@ -425,6 +655,7 @@ export default function PhotosScreen() {
               photo={item}
               columns={gridColumns}
               bookmarked={favoriteIds.has(item.id)}
+              showSourceBadge={activePhotoProvider === 'all'}
               onPress={handleOpenPhoto}
             />
           )}
@@ -495,6 +726,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs,
+  },
+  filterBarWrap: {
+    paddingVertical: spacing.xs,
+  },
+  filterBarRow: {
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  filterDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 20,
+    backgroundColor: colors.glassSpecularBorder,
+  },
+  filterChip: {
+    height: 36,
+    paddingHorizontal: spacing.md + 2,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   recentWrap: {
     paddingVertical: spacing.xs,

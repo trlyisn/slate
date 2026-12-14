@@ -69,6 +69,62 @@ describe('backup service', () => {
     }
   });
 
+  it('round-trips redgifs photo and still entries and rejects unknown photo sources', () => {
+    const rgPhoto: PhotoItem = {
+      id: 'rgphoto',
+      imageUrl: 'https://media.redgifs.com/RgPhoto-large.jpg',
+      thumbnailUrl: 'https://media.redgifs.com/RgPhoto-small.jpg',
+      width: 1000,
+      height: 1500,
+      tags: ['Studio'],
+      source: 'redgifs',
+      kind: 'photo',
+    };
+    const rgStill: PhotoItem = {
+      id: 'rgstill',
+      imageUrl: 'https://media.redgifs.com/RgStill-poster.jpg',
+      thumbnailUrl: 'https://media.redgifs.com/RgStill-mobile.jpg',
+      width: 720,
+      height: 1280,
+      tags: ['Warm'],
+      source: 'redgifs',
+      kind: 'still',
+    };
+
+    const json = serializeLibraryBackup({
+      bookmarks: [],
+      collections: [],
+      itemsByKey: {},
+      favoritePhotos: [rgPhoto, rgStill, makePhoto('rb1')],
+      photoCollections: [],
+      photosById: { rgphoto: rgPhoto, rgstill: rgStill },
+      mutedTags: [],
+    });
+
+    const parsed = parseLibraryBackup(json);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.data.favoritePhotos.map((p) => `${p.source}:${p.id}:${p.kind ?? ''}`)).toEqual([
+        'redgifs:rgphoto:photo',
+        'redgifs:rgstill:still',
+        'realbooru:rb1:',
+      ]);
+    }
+
+    expect(
+      parseLibraryBackup(
+        JSON.stringify({
+          version: 2,
+          app: 'Slate',
+          bookmarks: [],
+          collections: [],
+          itemsByKey: {},
+          favoritePhotos: [{ ...rgPhoto, source: 'unknown' }],
+        }),
+      ).ok,
+    ).toBe(false);
+  });
+
   it('parses legacy Slate v1 backups cleanly with empty v2 fields', () => {
     const item = makeItem('legacy1');
     const v1Json = JSON.stringify({

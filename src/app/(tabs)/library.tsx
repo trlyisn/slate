@@ -29,7 +29,10 @@ import {
   getDisplayTitle,
   getKittenImage,
 } from '@/services/privacy/kittenMode';
-import type { PhotoItem } from '@/services/providers/realbooru';
+import {
+  getPhotoKey,
+  type PhotoItem,
+} from '@/services/providers/photoTypes';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { type MediaCollection, useLibraryStore } from '@/store/useLibraryStore';
 import { type PhotoCollection, usePhotosStore } from '@/store/usePhotosStore';
@@ -501,7 +504,7 @@ export default function LibraryScreen() {
             key="library-photos-2col"
             data={filteredPhotos}
             numColumns={2}
-            keyExtractor={(item: PhotoItem) => item.id}
+            keyExtractor={(item: PhotoItem) => getPhotoKey(item.source, item.id)}
             columnWrapperStyle={styles.gridRow}
             contentContainerStyle={[
               styles.listContent,
@@ -590,10 +593,10 @@ export default function LibraryScreen() {
               : undefined;
             const coverSource = kittenMode
               ? firstId
-                ? getKittenImage(`realbooru:${firstId}`)
+                ? getKittenImage(`${coverPhoto?.source ?? 'realbooru'}:${firstId}`)
                 : null
               : coverPhoto
-                ? getPhotoImageSource(coverPhoto.thumbnailUrl, 'realbooru')
+                ? getPhotoImageSource(coverPhoto.thumbnailUrl, coverPhoto.source)
                 : null;
             const displayColName = getDisplayCollectionName(
               col.name,
@@ -1011,8 +1014,8 @@ export default function LibraryScreen() {
         visible={photoViewerState !== null}
         openedSession={photoViewerState?.session ?? -1}
         onClose={() => setPhotoViewerState(null)}
-        onSelectTag={(tag) => {
-          setPendingSearchTag(tag);
+        onSelectTag={(tag, source) => {
+          setPendingSearchTag(tag, source);
           router.navigate('/photos');
         }}
       />

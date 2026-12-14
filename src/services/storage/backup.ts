@@ -68,7 +68,8 @@ function isValidPhotoItem(value: unknown): value is PhotoItem {
     typeof v.height === 'number' &&
     Array.isArray(v.tags) &&
     v.tags.every((tag) => typeof tag === 'string') &&
-    v.source === 'realbooru'
+    (v.source === 'realbooru' || v.source === 'redgifs') &&
+    (v.kind === undefined || v.kind === 'photo' || v.kind === 'still')
   );
 }
 

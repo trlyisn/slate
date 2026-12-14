@@ -3,29 +3,13 @@ import {
   MAX_QUERY_MUTED_TAGS,
   normalizeMutedTag,
 } from '@/services/privacy/tagBlacklist';
+import type {
+  PhotoItem,
+  PhotoSearchParams,
+  PhotoSearchResult,
+} from './photoTypes';
 
-export interface PhotoItem {
-  id: string;
-  imageUrl: string;
-  thumbnailUrl: string;
-  width: number;
-  height: number;
-  tags: string[];
-  source: 'realbooru';
-}
-
-export interface PhotoSearchParams {
-  page: number;
-  limit?: number;
-  tags?: string;
-  mutedTags?: readonly string[];
-}
-
-export interface PhotoSearchResult {
-  items: PhotoItem[];
-  page: number;
-  hasMore: boolean;
-}
+export type { PhotoItem, PhotoSearchParams, PhotoSearchResult };
 
 export interface RawRealbooruPost {
   id?: number | string;

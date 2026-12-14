@@ -120,12 +120,18 @@ const KITTEN_PROVIDER_NAMES: Record<string, string> = {
   eporner: 'PurrStream',
   redtube: 'WhiskerTV',
   all: 'All Channels',
+  realbooru: 'Cozy Gallery',
+  redgifs: 'PurrSnaps',
+  'all-photos': 'All Galleries',
 };
 
 const KITTEN_PROVIDER_DESCRIPTIONS: Record<string, string> = {
   eporner: 'Cozy HD kitten & pet clips',
   redtube: 'Curated feline & nature shorts',
   all: 'Blended cozy feed from every channel',
+  realbooru: 'Curated sunlit pet photography',
+  redgifs: 'HD kitten photos & cozy stills',
+  'all-photos': 'Blended cozy photos from every gallery',
 };
 
 const KITTEN_CONTENT_PREF_LABELS: Record<ContentPreference, string> = {

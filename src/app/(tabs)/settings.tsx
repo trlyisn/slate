@@ -27,6 +27,7 @@ import {
   getDisplayProviderName,
   getDisplayTag,
 } from '@/services/privacy/kittenMode';
+import { getConcretePhotoProviders } from '@/services/providers/photoRegistry';
 import { getConcreteProviders } from '@/services/providers/registry';
 import { CONTENT_PREFERENCE_OPTIONS } from '@/services/providers/types';
 import {
@@ -80,6 +81,7 @@ export default function SettingsScreen() {
   const contentPreference = useSettingsStore((s) => s.contentPreference);
   const lifetimeBlockedCount = useSettingsStore((s) => s.lifetimeBlockedCount);
   const activeProviderId = useSettingsStore((s) => s.activeProviderId);
+  const activePhotoProvider = usePhotosStore((s) => s.activePhotoProvider);
   const accentTheme = useSettingsStore((s) => s.accentTheme);
   const phosphorThemeUnlocked = useSettingsStore((s) => s.phosphorThemeUnlocked);
 
@@ -107,6 +109,7 @@ export default function SettingsScreen() {
   const clearRecentSearches = useLibraryStore((s) => s.clearRecentSearches);
 
   const providers = getConcreteProviders();
+  const photoProviders = getConcretePhotoProviders();
   const accentOptions = getAvailableAccentThemes(phosphorThemeUnlocked);
   const shieldRank = getShieldRank(lifetimeBlockedCount);
   const appName = Constants.expoConfig?.name ?? 'Slate';
@@ -716,6 +719,62 @@ export default function SettingsScreen() {
                       isActive
                         ? { backgroundColor: accent.tint, borderColor: accent.borderSubtle }
                         : { backgroundColor: accent.surfaceElevatedTint, borderColor: colors.hairline },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.providerBadgeText,
+                        { color: isActive ? accent.color : colors.textSecondary },
+                      ]}
+                    >
+                      {isActive ? 'Active' : 'Ready'}
+                    </Text>
+                  </View>
+                </View>
+              </React.Fragment>
+            );
+          })}
+        </View>
+
+        {/* Photo Providers */}
+        <Text style={styles.sectionHeader}>Photo Providers</Text>
+        <View style={groupStyle}>
+          {photoProviders.map((provider, idx) => {
+            const isActive =
+              activePhotoProvider === 'all' || provider.id === activePhotoProvider;
+            return (
+              <React.Fragment key={provider.id}>
+                {idx > 0 ? <View style={sepStyle} /> : null}
+                <View style={styles.row}>
+                  <View style={styles.rowLeft}>
+                    <View
+                      style={[
+                        styles.statusDot,
+                        { backgroundColor: isActive ? colors.success : colors.textTertiary },
+                      ]}
+                    />
+                    <View style={styles.flexOne}>
+                      <Text style={styles.rowLabel}>
+                        {getDisplayProviderName(provider.id, provider.name, kittenMode)}
+                      </Text>
+                      <Text style={styles.rowSub}>
+                        {getDisplayProviderDescription(
+                          provider.id,
+                          provider.description,
+                          kittenMode,
+                        )}
+                      </Text>
+                    </View>
+                  </View>
+                  <View
+                    style={[
+                      styles.providerBadge,
+                      isActive
+                        ? { backgroundColor: accent.tint, borderColor: accent.borderSubtle }
+                        : {
+                            backgroundColor: accent.surfaceElevatedTint,
+                            borderColor: colors.hairline,
+                          },
                     ]}
                   >
                     <Text

@@ -1,7 +1,13 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import type { PhotoItem } from '@/services/providers/realbooru';
+import type {
+  PhotoItem,
+  PhotoProviderId,
+  PhotoSourceId,
+  RedgifsMediaFilter,
+  RedgifsOrderOption,
+} from '@/services/providers/photoTypes';
 import { asyncStateStorage, PHOTOS_STORAGE_KEY } from './storage';
 
 const MAX_RECENT_PHOTO_TAGS = 12;
@@ -19,7 +25,11 @@ export interface PhotosStore {
   photosById: Record<string, PhotoItem>;
   recentPhotoTags: string[];
   gridColumns: 2 | 3;
+  activePhotoProvider: PhotoProviderId;
+  redgifsOrder: RedgifsOrderOption;
+  redgifsMediaFilter: RedgifsMediaFilter;
   pendingSearchTag: string | null;
+  pendingSearchSource: PhotoSourceId | null;
   toggleFavoritePhoto: (photo: PhotoItem) => boolean;
   updatePhotoImageUrl: (id: string, imageUrl: string) => void;
   createPhotoCollection: (name: string) => PhotoCollection | null;
@@ -39,7 +49,10 @@ export interface PhotosStore {
   removeRecentPhotoTag: (query: string) => void;
   clearRecentPhotoTags: () => void;
   toggleGridColumns: () => void;
-  setPendingSearchTag: (tag: string | null) => void;
+  setActivePhotoProvider: (provider: PhotoProviderId) => void;
+  setRedgifsOrder: (order: RedgifsOrderOption) => void;
+  setRedgifsMediaFilter: (filter: RedgifsMediaFilter) => void;
+  setPendingSearchTag: (tag: string | null, source?: PhotoSourceId | null) => void;
   resetAll: () => void;
 }
 
@@ -49,6 +62,9 @@ const initialPersisted = {
   photosById: {} as Record<string, PhotoItem>,
   recentPhotoTags: [] as string[],
   gridColumns: 2 as 2 | 3,
+  activePhotoProvider: 'all' as PhotoProviderId,
+  redgifsOrder: 'trending' as RedgifsOrderOption,
+  redgifsMediaFilter: 'all' as RedgifsMediaFilter,
 };
 
 function createPhotoCollectionId(): string {
@@ -78,6 +94,7 @@ export const usePhotosStore = create<PhotosStore>()(
     (set, get) => ({
       ...initialPersisted,
       pendingSearchTag: null,
+      pendingSearchSource: null,
 
       toggleFavoritePhoto: (photo) => {
         const exists = get().favoritePhotos.some((p) => p.id === photo.id);
@@ -290,9 +307,21 @@ export const usePhotosStore = create<PhotosStore>()(
       toggleGridColumns: () =>
         set((state) => ({ gridColumns: state.gridColumns === 2 ? 3 : 2 })),
 
-      setPendingSearchTag: (pendingSearchTag) => set({ pendingSearchTag }),
+      setActivePhotoProvider: (activePhotoProvider) => set({ activePhotoProvider }),
 
-      resetAll: () => set({ ...initialPersisted, pendingSearchTag: null }),
+      setRedgifsOrder: (redgifsOrder) => set({ redgifsOrder }),
+
+      setRedgifsMediaFilter: (redgifsMediaFilter) => set({ redgifsMediaFilter }),
+
+      setPendingSearchTag: (pendingSearchTag, source = null) =>
+        set({ pendingSearchTag, pendingSearchSource: source }),
+
+      resetAll: () =>
+        set({
+          ...initialPersisted,
+          pendingSearchTag: null,
+          pendingSearchSource: null,
+        }),
     }),
     {
       name: PHOTOS_STORAGE_KEY,
@@ -303,6 +332,9 @@ export const usePhotosStore = create<PhotosStore>()(
         photosById: state.photosById,
         recentPhotoTags: state.recentPhotoTags,
         gridColumns: state.gridColumns,
+        activePhotoProvider: state.activePhotoProvider,
+        redgifsOrder: state.redgifsOrder,
+        redgifsMediaFilter: state.redgifsMediaFilter,
       }),
     },
   ),

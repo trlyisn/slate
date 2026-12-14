@@ -20,7 +20,10 @@ import { FullscreenPhotoViewer } from '@/components/FullscreenPhotoViewer';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { PhotoTile } from '@/components/PhotoTile';
 import { getDisplayCollectionName } from '@/services/privacy/kittenMode';
-import type { PhotoItem } from '@/services/providers/realbooru';
+import {
+  getPhotoKey,
+  type PhotoItem,
+} from '@/services/providers/photoTypes';
 import { usePhotosStore } from '@/store/usePhotosStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -214,7 +217,7 @@ export default function PhotoCollectionDetailScreen() {
         key="photo-collection-2col"
         data={filteredPhotos}
         numColumns={2}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => getPhotoKey(item.source, item.id)}
         columnWrapperStyle={styles.gridRow}
         contentContainerStyle={[
           styles.listContent,
@@ -282,8 +285,8 @@ export default function PhotoCollectionDetailScreen() {
         visible={viewerState !== null}
         openedSession={viewerState?.session ?? -1}
         onClose={() => setViewerState(null)}
-        onSelectTag={(tag) => {
-          setPendingSearchTag(tag);
+        onSelectTag={(tag, source) => {
+          setPendingSearchTag(tag, source);
           router.navigate('/photos');
         }}
       />

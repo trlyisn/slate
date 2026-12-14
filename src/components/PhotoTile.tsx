@@ -8,8 +8,11 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { getKittenImage } from '@/services/privacy/kittenMode';
-import type { PhotoItem } from '@/services/providers/realbooru';
+import {
+  getDisplayProviderName,
+  getKittenImage,
+} from '@/services/privacy/kittenMode';
+import type { PhotoItem } from '@/services/providers/photoTypes';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors, radii, typography } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
@@ -19,6 +22,7 @@ interface PhotoTileProps {
   photo: PhotoItem;
   columns: 2 | 3;
   bookmarked: boolean;
+  showSourceBadge?: boolean;
   onPress: (photo: PhotoItem) => void;
   onLongPress?: (photo: PhotoItem) => void;
 }
@@ -38,6 +42,7 @@ export const PhotoTile = React.memo(function PhotoTile({
   photo,
   columns,
   bookmarked,
+  showSourceBadge = false,
   onPress,
   onLongPress,
 }: PhotoTileProps) {
@@ -50,10 +55,18 @@ export const PhotoTile = React.memo(function PhotoTile({
   }));
 
   const imageSource = kittenMode
-    ? getKittenImage(`realbooru:${photo.id}`)
-    : getPhotoImageSource(photo.thumbnailUrl, 'realbooru');
+    ? getKittenImage(`${photo.source}:${photo.id}`)
+    : getPhotoImageSource(photo.thumbnailUrl, photo.source);
 
   const showGif = !kittenMode && isGifPhoto(photo);
+  const showStill = !kittenMode && !showGif && photo.kind === 'still';
+  const sourceLabel = showSourceBadge
+    ? getDisplayProviderName(
+        photo.source,
+        photo.source === 'redgifs' ? 'RedGIFs' : 'Realbooru',
+        kittenMode,
+      )
+    : null;
 
   return (
     <Animated.View
@@ -88,6 +101,18 @@ export const PhotoTile = React.memo(function PhotoTile({
         {showGif ? (
           <View style={styles.gifPill}>
             <Text style={styles.gifText}>GIF</Text>
+          </View>
+        ) : showStill ? (
+          <View style={styles.gifPill}>
+            <Text style={styles.gifText}>STILL</Text>
+          </View>
+        ) : null}
+
+        {sourceLabel ? (
+          <View style={styles.sourcePill}>
+            <Text style={styles.sourceText} numberOfLines={1}>
+              {sourceLabel}
+            </Text>
           </View>
         ) : null}
 
@@ -148,6 +173,23 @@ const styles = StyleSheet.create({
     ...typography.caption2,
     fontWeight: '700',
     letterSpacing: 0.4,
+  },
+  sourcePill: {
+    position: 'absolute',
+    left: 8,
+    bottom: 8,
+    maxWidth: '72%',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+    backgroundColor: colors.durationPillBg,
+    borderWidth: 1,
+    borderColor: colors.durationPillBorder,
+  },
+  sourceText: {
+    color: colors.textPrimary,
+    ...typography.caption2,
+    fontWeight: '600',
   },
   bookmarkBadge: {
     position: 'absolute',

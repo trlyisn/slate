@@ -40,9 +40,11 @@ import { PhotoCollectionSheet } from '@/components/PhotoCollectionSheet';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { getDisplayTag, getKittenImage } from '@/services/privacy/kittenMode';
 import {
+  getPhotoKey,
   type PhotoItem,
-  resolveRealbooruFullImage,
-} from '@/services/providers/realbooru';
+  type PhotoSourceId,
+} from '@/services/providers/photoTypes';
+import { resolveRealbooruFullImage } from '@/services/providers/realbooru';
 import { usePhotosStore } from '@/store/usePhotosStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -68,7 +70,7 @@ interface FullscreenPhotoViewerProps {
   visible: boolean;
   openedSession: number;
   onClose: () => void;
-  onSelectTag: (tag: string) => void;
+  onSelectTag: (tag: string, source?: PhotoSourceId) => void;
 }
 
 interface ZoomablePhotoSlideProps {
@@ -258,16 +260,16 @@ function ZoomablePhotoSlide({
     };
   });
 
-  const kittenSource = kittenMode ? getKittenImage(`realbooru:${photo.id}`) : null;
+  const kittenSource = kittenMode ? getKittenImage(`${photo.source}:${photo.id}`) : null;
   const effectiveUrl = resolvedUrl ?? photo.imageUrl;
   const fullSource =
     kittenSource !== null
       ? kittenSource
-      : getPhotoImageSource(effectiveUrl, 'realbooru');
+      : getPhotoImageSource(effectiveUrl, photo.source);
   const thumbSource =
     kittenSource !== null
       ? kittenSource
-      : getPhotoImageSource(photo.thumbnailUrl, 'realbooru');
+      : getPhotoImageSource(photo.thumbnailUrl, photo.source);
 
   return (
     <GestureDetector gesture={composedGesture}>
@@ -385,7 +387,13 @@ export function FullscreenPhotoViewer({
       .map((idx) => photos[idx]);
 
     for (const item of candidates) {
-      if (item.imageUrl.includes('/images/') || resolvedUrls[item.id]) continue;
+      if (
+        item.source !== 'realbooru' ||
+        item.imageUrl.includes('/images/') ||
+        resolvedUrls[item.id]
+      ) {
+        continue;
+      }
       resolveRealbooruFullImage(item.id).then((resolved) => {
         if (cancelled || !resolved) return;
         setResolvedUrls((prev) =>
@@ -544,8 +552,9 @@ export function FullscreenPhotoViewer({
 
   const handleTagPress = (tag: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    const source = currentPhoto?.source;
     onClose();
-    onSelectTag(tag);
+    onSelectTag(tag, source);
   };
 
   const handleMuteTagPrompt = (tag: string) => {
@@ -585,7 +594,7 @@ export function FullscreenPhotoViewer({
         <FlatList
           ref={listRef}
           data={photos}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => getPhotoKey(item.source, item.id)}
           horizontal
           pagingEnabled
           scrollEnabled={!isZoomed}
