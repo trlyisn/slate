@@ -100,14 +100,14 @@ static UIView *SlateCreatePrivacyShieldView(CGRect frame) {
   return container;
 }
 
-static NSArray<UIWindow *> *SlateAllWindows(void) {
+static NSArray<UIWindow *> *SlateAllWindows(BOOL includeHidden) {
   NSMutableArray<UIWindow *> *windows = [NSMutableArray array];
   UIApplication *app = [UIApplication sharedApplication];
   for (UIScene *scene in app.connectedScenes) {
     if ([scene isKindOfClass:[UIWindowScene class]]) {
       UIWindowScene *windowScene = (UIWindowScene *)scene;
       for (UIWindow *window in windowScene.windows) {
-        if (!window.hidden && window.alpha > 0.0) {
+        if (includeHidden || (!window.hidden && window.alpha > 0.0)) {
           [windows addObject:window];
         }
       }
@@ -121,10 +121,18 @@ static void SlateShowPrivacyShield(void) {
     return;
   }
   void (^applyBlock)(void) = ^{
-    for (UIWindow *window in SlateAllWindows()) {
+    for (UIWindow *window in SlateAllWindows(NO)) {
+      for (UIView *subview in [window.subviews copy]) {
+        if (subview.tag == kSlateShieldFadingTag) {
+          [subview.layer removeAllAnimations];
+          [subview removeFromSuperview];
+        }
+      }
       UIView *existing = [window viewWithTag:kSlateShieldViewTag];
       if (existing) {
+        existing.frame = window.bounds;
         existing.alpha = 1.0;
+        existing.userInteractionEnabled = YES;
         [window bringSubviewToFront:existing];
         continue;
       }
@@ -143,15 +151,16 @@ static void SlateShowPrivacyShield(void) {
 
 static void SlateHidePrivacyShield(void) {
   dispatch_async(dispatch_get_main_queue(), ^{
-    for (UIWindow *window in SlateAllWindows()) {
+    for (UIWindow *window in SlateAllWindows(YES)) {
       for (UIView *subview in [window.subviews copy]) {
-        if (subview.tag == kSlateShieldViewTag) {
+        if (subview.tag == kSlateShieldViewTag || subview.tag == kSlateShieldFadingTag) {
           subview.tag = kSlateShieldFadingTag;
+          subview.userInteractionEnabled = NO;
           [UIView animateWithDuration:0.18
                            animations:^{
                              subview.alpha = 0.0;
                            }
-                           completion:^(BOOL finished) {
+                           completion:^(__unused BOOL finished) {
                              [subview removeFromSuperview];
                            }];
         }

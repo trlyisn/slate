@@ -56,6 +56,59 @@ describe('buildEpornerSearchUrl', () => {
     expect(url.searchParams.get('gay')).toBe('1');
   });
 
+  it('composes category keywords cleanly across all content preferences', () => {
+    const cases: {
+      pref: Parameters<typeof buildEpornerSearchUrl>[0]['contentPreference'];
+      expectedQuery: string;
+      expectedGay: string;
+    }[] = [
+      { pref: 'standard', expectedQuery: 'all', expectedGay: '0' },
+      { pref: 'include-all', expectedQuery: 'all', expectedGay: '1' },
+      { pref: 'gay-only', expectedQuery: 'gay', expectedGay: '2' },
+      { pref: 'lesbian', expectedQuery: 'lesbian', expectedGay: '1' },
+      { pref: 'trans', expectedQuery: 'shemale', expectedGay: '1' },
+      { pref: 'hentai', expectedQuery: 'hentai', expectedGay: '1' },
+      { pref: 'vr', expectedQuery: 'vr', expectedGay: '1' },
+      { pref: 'amateur', expectedQuery: 'amateur', expectedGay: '0' },
+    ];
+
+    for (const c of cases) {
+      const url = new URL(
+        buildEpornerSearchUrl({
+          page: 1,
+          sort: 'popular',
+          contentPreference: c.pref,
+        }),
+      );
+      expect(url.searchParams.get('query')).toBe(c.expectedQuery);
+      expect(url.searchParams.get('gay')).toBe(c.expectedGay);
+    }
+  });
+
+  it('combines content filter keyword with search query without duplicating it', () => {
+    const combined = new URL(
+      buildEpornerSearchUrl({
+        query: '4k',
+        page: 1,
+        sort: 'popular',
+        contentPreference: 'gay-only',
+      }),
+    );
+    expect(combined.searchParams.get('query')).toBe('4k gay');
+    expect(combined.searchParams.get('gay')).toBe('2');
+
+    const deduped = new URL(
+      buildEpornerSearchUrl({
+        query: 'gay 4k',
+        page: 1,
+        sort: 'popular',
+        contentPreference: 'gay-only',
+      }),
+    );
+    expect(deduped.searchParams.get('query')).toBe('gay 4k');
+    expect(deduped.searchParams.get('gay')).toBe('2');
+  });
+
   it('builds detail URL cleanly', () => {
     const url = new URL(buildEpornerDetailUrl('abc123'));
     expect(url.pathname).toBe('/api/v2/video/id/');

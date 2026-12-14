@@ -72,10 +72,20 @@ const SORT_MAP: Record<SortOption, string> = {
   longest: 'longest',
 };
 
-const CONTENT_PREF_MAP: Record<ContentPreference, string> = {
-  standard: '0',
-  'include-all': '1',
-  'gay-only': '2',
+interface EpornerContentRule {
+  gay: '0' | '1' | '2';
+  keyword?: string;
+}
+
+const CONTENT_PREF_MAP: Record<ContentPreference, EpornerContentRule> = {
+  standard: { gay: '0' },
+  'include-all': { gay: '1' },
+  'gay-only': { gay: '2', keyword: 'gay' },
+  lesbian: { gay: '1', keyword: 'lesbian' },
+  trans: { gay: '1', keyword: 'shemale' },
+  hentai: { gay: '1', keyword: 'hentai' },
+  vr: { gay: '1', keyword: 'vr' },
+  amateur: { gay: '0', keyword: 'amateur' },
 };
 
 export function formatDuration(seconds: number): string {
@@ -91,11 +101,25 @@ export function formatDuration(seconds: number): string {
 }
 
 export function buildEpornerSearchUrl(params: ProviderSearchParams): string {
-  const queryText = params.tag?.trim() || params.query?.trim() || 'all';
+  const pref = CONTENT_PREF_MAP[params.contentPreference ?? 'standard'] ?? CONTENT_PREF_MAP.standard;
+  const rawBase = params.tag?.trim() || params.query?.trim() || '';
+
+  let queryText: string;
+  if (pref.keyword) {
+    if (!rawBase || rawBase.toLowerCase() === 'all') {
+      queryText = pref.keyword;
+    } else if (new RegExp(`\\b${pref.keyword}\\b`, 'i').test(rawBase)) {
+      queryText = rawBase;
+    } else {
+      queryText = `${rawBase} ${pref.keyword}`;
+    }
+  } else {
+    queryText = rawBase || 'all';
+  }
+
   const perPage = Math.min(Math.max(params.perPage ?? EPORNER_DEFAULT_PER_PAGE, 1), 100);
   const page = Math.max(params.page || 1, 1);
   const order = SORT_MAP[params.sort] ?? 'most-popular';
-  const gay = CONTENT_PREF_MAP[params.contentPreference ?? 'standard'] ?? '0';
   const lq = params.hdOnly === false ? '1' : '0';
 
   const qs = new URLSearchParams({
@@ -104,7 +128,7 @@ export function buildEpornerSearchUrl(params: ProviderSearchParams): string {
     page: String(page),
     thumbsize: 'big',
     order,
-    gay,
+    gay: pref.gay,
     lq,
     format: 'json',
   });

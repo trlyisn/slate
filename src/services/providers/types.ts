@@ -1,6 +1,34 @@
 export type SortOption = 'popular' | 'latest' | 'top-rated' | 'longest';
 
-export type ContentPreference = 'standard' | 'include-all' | 'gay-only';
+export type ContentPreference =
+  | 'standard'
+  | 'include-all'
+  | 'gay-only'
+  | 'lesbian'
+  | 'trans'
+  | 'hentai'
+  | 'vr'
+  | 'amateur';
+
+export const CONTENT_PREFERENCE_OPTIONS: {
+  value: ContentPreference;
+  label: string;
+}[] = [
+  { value: 'standard', label: 'Straight' },
+  { value: 'include-all', label: 'All' },
+  { value: 'gay-only', label: 'Gay' },
+  { value: 'lesbian', label: 'Lesbian' },
+  { value: 'trans', label: 'Trans' },
+  { value: 'hentai', label: 'Hentai' },
+  { value: 'vr', label: 'VR' },
+  { value: 'amateur', label: 'Amateur' },
+];
+
+export function getContentPreferenceLabel(pref: ContentPreference): string {
+  return (
+    CONTENT_PREFERENCE_OPTIONS.find((opt) => opt.value === pref)?.label ?? 'Straight'
+  );
+}
 
 export interface ProviderWebViewPolicy {
   allowedHosts: string[];

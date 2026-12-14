@@ -2,7 +2,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { Stack } from 'expo-router';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -22,16 +22,35 @@ export default function RootLayout() {
   const hydrated = useSettingsStore((s) => s.hydrated);
   const lockEnabled = useSettingsStore((s) => s.lockEnabled);
   const biometricsEnabled = useSettingsStore((s) => s.biometricsEnabled);
-  const relockTimeout = useSettingsStore((s) => s.relockTimeout);
   const privacyShieldEnabled = useSettingsStore((s) => s.privacyShieldEnabled);
   const contentBlockerEnabled = useSettingsStore((s) => s.contentBlockerEnabled);
 
   const [isLocked, setIsLocked] = useState(false);
+  const [lockSessionId, setLockSessionId] = useState(0);
   const [appState, setAppState] = useState<AppStateStatus>(
     (AppState.currentState as AppStateStatus | null | undefined) ?? 'active',
   );
   const bootCheckedRef = useRef(false);
   const lastBackgroundAtRef = useRef<number | null>(null);
+  const isLockedRef = useRef(false);
+  const biometricInFlightRef = useRef(false);
+
+  const lockApp = useCallback(() => {
+    if (isLockedRef.current) return;
+    isLockedRef.current = true;
+    setLockSessionId((prev) => prev + 1);
+    setIsLocked(true);
+  }, []);
+
+  const handleUnlock = useCallback(() => {
+    lastBackgroundAtRef.current = null;
+    isLockedRef.current = false;
+    setIsLocked(false);
+  }, []);
+
+  const handleBiometricActiveChange = useCallback((active: boolean) => {
+    biometricInFlightRef.current = active;
+  }, []);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
@@ -48,20 +67,22 @@ export default function RootLayout() {
       if (lockEnabled) {
         hasPin().then((exists) => {
           if (exists) {
-            setIsLocked(true);
+            lockApp();
           } else {
             useSettingsStore.getState().setLockEnabled(false);
           }
         });
       }
     }
-  }, [hydrated, lockEnabled, privacyShieldEnabled, contentBlockerEnabled]);
+  }, [hydrated, lockEnabled, privacyShieldEnabled, contentBlockerEnabled, lockApp]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       setAppState(nextState);
 
-      if (nextState === 'background' || nextState === 'inactive') {
+      // Only record real backgrounding — Face ID / Control Center / system dialogs
+      // transition through 'inactive' and must never trigger a re-lock loop.
+      if (nextState === 'background') {
         if (lastBackgroundAtRef.current === null) {
           lastBackgroundAtRef.current = Date.now();
         }
@@ -69,28 +90,36 @@ export default function RootLayout() {
       }
 
       if (nextState === 'active') {
+        const bgAt = lastBackgroundAtRef.current;
+        lastBackgroundAtRef.current = null;
+
+        if (isLockedRef.current || biometricInFlightRef.current || bgAt === null) {
+          return;
+        }
+
         const state = useSettingsStore.getState();
         if (state.lockEnabled) {
           const requireUnlock = shouldRequireUnlock({
             lockEnabled: state.lockEnabled,
-            lastBackgroundAt: lastBackgroundAtRef.current,
+            lastBackgroundAt: bgAt,
             now: Date.now(),
             timeout: state.relockTimeout,
           });
           if (requireUnlock) {
             hasPin().then((exists) => {
-              if (exists) setIsLocked(true);
+              if (exists && !isLockedRef.current && !biometricInFlightRef.current) {
+                lockApp();
+              }
             });
           }
         }
-        lastBackgroundAtRef.current = null;
       }
     });
 
     return () => subscription.remove();
-  }, [relockTimeout]);
+  }, [lockApp]);
 
-  const showJsShield = privacyShieldEnabled && appState !== 'active';
+  const showJsShield = privacyShieldEnabled && appState !== 'active' && !isLocked;
 
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -129,9 +158,11 @@ export default function RootLayout() {
 
           <AppSwitcherShieldFallback visible={showJsShield} />
           <AppLockOverlay
+            key={lockSessionId}
             visible={isLocked}
             biometricsEnabled={biometricsEnabled}
-            onUnlock={() => setIsLocked(false)}
+            onUnlock={handleUnlock}
+            onBiometricStateChange={handleBiometricActiveChange}
           />
         </View>
       </SafeAreaProvider>

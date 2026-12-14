@@ -51,7 +51,16 @@ describe('lockPolicy', () => {
         now: 1000,
         timeout: '2m',
       }),
-    ).toBe(true);
+    ).toBe(false);
+
+    expect(
+      shouldRequireUnlock({
+        lockEnabled: true,
+        lastBackgroundAt: null,
+        now: 1000,
+        timeout: 'immediate',
+      }),
+    ).toBe(false);
 
     expect(
       shouldRequireUnlock({

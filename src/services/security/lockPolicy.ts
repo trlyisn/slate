@@ -32,7 +32,7 @@ export function shouldRequireUnlock({
   timeout,
 }: ShouldRequireUnlockParams): boolean {
   if (!lockEnabled) return false;
-  if (lastBackgroundAt === null) return true;
+  if (lastBackgroundAt === null) return false;
   const elapsed = Math.max(0, now - lastBackgroundAt);
   return elapsed >= getRelockThresholdMs(timeout);
 }

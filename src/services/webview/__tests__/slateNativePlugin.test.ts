@@ -212,5 +212,6 @@ describe('withSlateNative config plugin', () => {
     expect(source).toContain('initWithSlateFrame:configuration:');
     expect(source).not.toContain('slate_initWithFrame:');
     expect(source).not.toContain('dispatch_sync(dispatch_get_main_queue()');
+    expect(source).toContain('subview.userInteractionEnabled = NO;');
   });
 });

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -20,7 +20,12 @@ import { FilterBar } from '@/components/FilterBar';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
 import { VideoCard } from '@/components/VideoCard';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
-import { getMediaKey, type MediaItem, type SortOption } from '@/services/providers/types';
+import {
+  getContentPreferenceLabel,
+  getMediaKey,
+  type MediaItem,
+  type SortOption,
+} from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -35,6 +40,7 @@ export default function SearchScreen() {
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
   const contentPreference = useSettingsStore((s) => s.contentPreference);
+  const setContentPreference = useSettingsStore((s) => s.setContentPreference);
 
   const bookmarks = useLibraryStore((s) => s.bookmarks);
   const recentSearches = useLibraryStore((s) => s.recentSearches);
@@ -70,8 +76,13 @@ export default function SearchScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [collectionItem, setCollectionItem] = useState<MediaItem | null>(null);
+  const [loadedKey, setLoadedKey] = useState('');
 
   const requestIdRef = useRef(0);
+  const searchKey = submittedQuery
+    ? `${provider.id}|${submittedQuery}|${sort}|${hdOnly}|${contentPreference}`
+    : '';
+  const isRefreshingSearch = Boolean(submittedQuery) && (loading || loadedKey !== searchKey);
 
   const runSearch = useCallback(
     async (
@@ -87,6 +98,9 @@ export default function SearchScreen() {
       const targetProvider = opts?.providerId
         ? getProvider(opts.providerId) ?? getDefaultProvider()
         : provider;
+      const targetSort = opts?.sort ?? sort;
+      const targetHd = opts?.hdOnly ?? hdOnly;
+      const reqKey = `${targetProvider.id}|${trimmed}|${targetSort}|${targetHd}|${contentPreference}`;
       if (append) setLoadingMore(true);
       else setLoading(true);
       setError(null);
@@ -96,8 +110,8 @@ export default function SearchScreen() {
           query: trimmed,
           page: targetPage,
           perPage: 30,
-          sort: opts?.sort ?? sort,
-          hdOnly: opts?.hdOnly ?? hdOnly,
+          sort: targetSort,
+          hdOnly: targetHd,
           contentPreference,
         });
         if (reqId !== requestIdRef.current) return;
@@ -112,6 +126,7 @@ export default function SearchScreen() {
         });
         setPage(result.page);
         setHasMore(result.hasMore);
+        setLoadedKey(reqKey);
       } catch (err) {
         if (reqId !== requestIdRef.current) return;
         setError(err instanceof Error ? err.message : 'Search failed.');
@@ -125,36 +140,72 @@ export default function SearchScreen() {
     [provider, sort, hdOnly, contentPreference],
   );
 
+  useEffect(() => {
+    if (!submittedQuery) return;
+    const reqId = ++requestIdRef.current;
+    let cancelled = false;
+
+    provider
+      .search({
+        query: submittedQuery,
+        page: 1,
+        perPage: 30,
+        sort,
+        hdOnly,
+        contentPreference,
+      })
+      .then((result) => {
+        if (cancelled || reqId !== requestIdRef.current) return;
+        setItems(result.items);
+        setPage(result.page);
+        setHasMore(result.hasMore);
+        setError(null);
+        setLoadedKey(searchKey);
+      })
+      .catch((err) => {
+        if (cancelled || reqId !== requestIdRef.current) return;
+        setError(err instanceof Error ? err.message : 'Search failed.');
+      })
+      .finally(() => {
+        if (!cancelled && reqId === requestIdRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [submittedQuery, provider, sort, hdOnly, contentPreference, searchKey]);
+
   const handleSubmit = (raw?: string) => {
     const query = (raw ?? inputText).trim();
     if (!query) return;
     Keyboard.dismiss();
     setInputText(query);
-    setSubmittedQuery(query);
     addRecentSearch(query, incognitoMode);
-    runSearch(query, 1, false);
+    if (query === submittedQuery) {
+      runSearch(query, 1, false);
+    } else {
+      setError(null);
+      setSubmittedQuery(query);
+    }
   };
 
   const handleSortChange = (nextSort: SortOption) => {
+    if (nextSort === sort) return;
+    setError(null);
     setSort(nextSort);
-    if (submittedQuery) {
-      runSearch(submittedQuery, 1, false, { sort: nextSort });
-    }
   };
 
   const handleToggleHd = () => {
-    const nextHd = !hdOnly;
-    setHdState({ base: hdOnlyDefault, value: nextHd });
-    if (submittedQuery) {
-      runSearch(submittedQuery, 1, false, { hdOnly: nextHd });
-    }
+    setError(null);
+    setHdState({ base: hdOnlyDefault, value: !hdOnly });
   };
 
   const handleProviderSelect = (providerId: string) => {
+    setError(null);
     setActiveProviderId(providerId);
-    if (submittedQuery) {
-      runSearch(submittedQuery, 1, false, { providerId });
-    }
   };
 
   const handleClear = () => {
@@ -162,6 +213,7 @@ export default function SearchScreen() {
     setSubmittedQuery('');
     setItems([]);
     setError(null);
+    setLoadedKey('');
   };
 
   const handleOpenItem = useCallback(
@@ -222,6 +274,29 @@ export default function SearchScreen() {
           ) : null}
         </View>
       </View>
+
+      {contentPreference !== 'standard' ? (
+        <View style={styles.contentFilterBanner}>
+          <View style={styles.contentFilterLeft}>
+            <Ionicons name="funnel" size={13} color={colors.accent} />
+            <Text style={styles.contentFilterText}>
+              Filter: {getContentPreferenceLabel(contentPreference)}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setError(null);
+              setContentPreference('standard');
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Reset content filter to Straight"
+          >
+            <Text style={styles.contentFilterReset}>Reset</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <FilterBar
         supportedSorts={provider.supportedSorts}
@@ -292,11 +367,6 @@ export default function SearchScreen() {
             </View>
           </View>
         </ScrollView>
-      ) : loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="small" color={colors.textSecondary} />
-          <Text style={styles.stateText}>Searching “{submittedQuery}”…</Text>
-        </View>
       ) : error ? (
         <View style={styles.center}>
           <Ionicons name="alert-circle-outline" size={34} color={colors.textTertiary} />
@@ -307,6 +377,11 @@ export default function SearchScreen() {
           >
             <Text style={styles.retryText}>Retry</Text>
           </Pressable>
+        </View>
+      ) : isRefreshingSearch ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="small" color={colors.textSecondary} />
+          <Text style={styles.stateText}>Searching “{submittedQuery}”…</Text>
         </View>
       ) : (
         <FlatList
@@ -433,6 +508,32 @@ const styles = StyleSheet.create({
     color: colors.incognito,
     fontSize: 13,
     lineHeight: 18,
+  },
+  contentFilterBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.sm,
+    backgroundColor: 'rgba(10, 132, 255, 0.14)',
+  },
+  contentFilterLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  contentFilterText: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  contentFilterReset: {
+    color: colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '600',
   },
   section: {
     gap: spacing.md,

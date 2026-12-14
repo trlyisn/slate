@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PinSetupModal } from '@/components/PinSetupModal';
 import { getProviders } from '@/services/providers/registry';
-import type { ContentPreference } from '@/services/providers/types';
+import { CONTENT_PREFERENCE_OPTIONS } from '@/services/providers/types';
 import {
   RELOCK_TIMEOUT_OPTIONS,
   type RelockTimeout,
@@ -25,12 +25,6 @@ import { clearAllLocalData } from '@/services/storage/clearAll';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors, radii, spacing, tabularNums } from '@/theme/tokens';
-
-const CONTENT_FILTER_OPTIONS: { value: ContentPreference; label: string }[] = [
-  { value: 'standard', label: 'Standard' },
-  { value: 'include-all', label: 'All' },
-  { value: 'gay-only', label: 'Gay' },
-];
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -261,13 +255,14 @@ export default function SettingsScreen() {
 
           <View style={styles.stackedRow}>
             <Text style={styles.rowLabel}>Eporner Content Filter</Text>
-            <View style={styles.pillGroup}>
-              {CONTENT_FILTER_OPTIONS.map((opt) => {
+            <Text style={styles.rowSub}>Applies to Feed and Search</Text>
+            <View style={styles.filterGrid}>
+              {CONTENT_PREFERENCE_OPTIONS.map((opt) => {
                 const active = contentPreference === opt.value;
                 return (
                   <Pressable
                     key={opt.value}
-                    style={[styles.optionPill, active && styles.optionPillActive]}
+                    style={[styles.filterPill, active && styles.optionPillActive]}
                     onPress={() => {
                       Haptics.selectionAsync().catch(() => {});
                       setContentPreference(opt.value);
@@ -470,6 +465,24 @@ const styles = StyleSheet.create({
   pillGroup: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  filterGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: 2,
+  },
+  filterPill: {
+    minWidth: '22%',
+    flexGrow: 1,
+    height: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.sm,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   optionPill: {
     flex: 1,

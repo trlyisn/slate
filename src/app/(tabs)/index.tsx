@@ -18,7 +18,12 @@ import { FilterBar } from '@/components/FilterBar';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
 import { VideoCard } from '@/components/VideoCard';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
-import { getMediaKey, type MediaItem, type SortOption } from '@/services/providers/types';
+import {
+  getContentPreferenceLabel,
+  getMediaKey,
+  type MediaItem,
+  type SortOption,
+} from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -34,6 +39,7 @@ export default function FeedScreen() {
   const toggleIncognitoMode = useSettingsStore((s) => s.toggleIncognitoMode);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
   const contentPreference = useSettingsStore((s) => s.contentPreference);
+  const setContentPreference = useSettingsStore((s) => s.setContentPreference);
 
   const bookmarks = useLibraryStore((s) => s.bookmarks);
   const toggleBookmark = useLibraryStore((s) => s.toggleBookmark);
@@ -66,7 +72,12 @@ export default function FeedScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [collectionItem, setCollectionItem] = useState<MediaItem | null>(null);
+  const [loadedKey, setLoadedKey] = useState('');
   const requestIdRef = useRef(0);
+  const flatListRef = useRef<FlatList<MediaItem>>(null);
+
+  const fetchKey = `${provider.id}|${sort}|${hdOnly}|${contentPreference}|${activeTag ?? ''}`;
+  const isRefreshingFilter = loadedKey !== '' && loadedKey !== fetchKey;
 
   const loadPage = useCallback(
     async (
@@ -113,6 +124,7 @@ export default function FeedScreen() {
         });
         setPage(result.page);
         setHasMore(result.hasMore);
+        setLoadedKey(fetchKey);
       } catch (err) {
         if (reqId !== requestIdRef.current) return;
         setError(err instanceof Error ? err.message : 'Unable to load feed.');
@@ -124,7 +136,7 @@ export default function FeedScreen() {
         }
       }
     },
-    [provider, sort, hdOnly, contentPreference, activeTag],
+    [provider, sort, hdOnly, contentPreference, activeTag, fetchKey],
   );
 
   useEffect(() => {
@@ -145,6 +157,8 @@ export default function FeedScreen() {
         setPage(result.page);
         setHasMore(result.hasMore);
         setError(null);
+        setLoadedKey(fetchKey);
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
       })
       .catch((err) => {
         if (cancelled || reqId !== requestIdRef.current) return;
@@ -158,7 +172,7 @@ export default function FeedScreen() {
     return () => {
       cancelled = true;
     };
-  }, [provider, sort, hdOnly, contentPreference, activeTag]);
+  }, [provider, sort, hdOnly, contentPreference, activeTag, fetchKey]);
 
   const handleOpenItem = useCallback(
     (item: MediaItem) => {
@@ -254,6 +268,30 @@ export default function FeedScreen() {
         </View>
       ) : null}
 
+      {contentPreference !== 'standard' ? (
+        <View style={styles.contentFilterBanner}>
+          <View style={styles.contentFilterLeft}>
+            <Ionicons name="funnel" size={13} color={colors.accent} />
+            <Text style={styles.contentFilterText}>
+              Filter: {getContentPreferenceLabel(contentPreference)}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setLoading(true);
+              setError(null);
+              setContentPreference('standard');
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Reset content filter to Straight"
+          >
+            <Text style={styles.contentFilterReset}>Reset</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       <FilterBar
         supportedSorts={provider.supportedSorts}
         sort={sort}
@@ -265,7 +303,7 @@ export default function FeedScreen() {
         onTagChange={handleTagChange}
       />
 
-      {loading && items.length === 0 ? (
+      {(loading && items.length === 0) || isRefreshingFilter ? (
         <View style={styles.center}>
           <ActivityIndicator size="small" color={colors.textSecondary} />
           <Text style={styles.stateText}>Loading feed…</Text>
@@ -284,6 +322,7 @@ export default function FeedScreen() {
         </View>
       ) : (
         <FlatList
+          ref={flatListRef}
           key={layoutMode}
           data={items}
           numColumns={layoutMode === 'grid' ? 2 : 1}
@@ -397,6 +436,32 @@ const styles = StyleSheet.create({
   },
   incognitoText: {
     color: colors.incognito,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  contentFilterBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.sm,
+    backgroundColor: 'rgba(10, 132, 255, 0.14)',
+  },
+  contentFilterLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  contentFilterText: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  contentFilterReset: {
+    color: colors.textPrimary,
     fontSize: 12,
     fontWeight: '600',
   },
