@@ -3,12 +3,15 @@ import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { setPin } from '@/services/security/pin';
+import { setDecoyPin, setPin } from '@/services/security/pin';
+import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '@/theme/tokens';
+import { useAccent } from '@/theme/useAccent';
 
 interface PinSetupModalProps {
   visible: boolean;
-  mode: 'create' | 'change';
+  mode: 'create' | 'change' | 'decoy';
+  openedSession?: number;
   onCancel: () => void;
   onSuccess: () => void;
 }
@@ -23,9 +26,15 @@ const KEYPAD_ROWS = [
 export function PinSetupModal({
   visible,
   mode,
+  openedSession,
   onCancel,
   onSuccess,
 }: PinSetupModalProps) {
+  const accent = useAccent();
+  const isLocked = useSecurityUiStore((s) => s.isLocked);
+  const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
+
   const [step, setStep] = useState<'enter' | 'confirm'>('enter');
   const [firstPin, setFirstPin] = useState('');
   const [current, setCurrent] = useState('');
@@ -72,12 +81,21 @@ export function PinSetupModal({
 
     try {
       setSaving(true);
-      await setPin(next);
+      if (mode === 'decoy') {
+        await setDecoyPin(next);
+      } else {
+        await setPin(next);
+      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       reset();
       onSuccess();
-    } catch {
-      setError('Could not save PIN in Keychain.');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not save PIN in Keychain.',
+      );
+      setFirstPin('');
+      setCurrent('');
+      setStep('enter');
       setSaving(false);
     }
   };
@@ -91,14 +109,31 @@ export function PinSetupModal({
 
   const title =
     step === 'enter'
-      ? mode === 'change'
-        ? 'Set New PIN'
-        : 'Create 4-Digit PIN'
-      : 'Confirm PIN';
+      ? mode === 'decoy'
+        ? 'Set Decoy PIN'
+        : mode === 'change'
+          ? 'Set New PIN'
+          : 'Create 4-Digit PIN'
+      : mode === 'decoy'
+        ? 'Confirm Decoy PIN'
+        : 'Confirm PIN';
+
+  const helperText =
+    step === 'enter'
+      ? mode === 'decoy'
+        ? 'Opens a working calculator instead of Slate'
+        : 'Stored securely as a salted hash in iOS Keychain'
+      : 'Re-enter your 4-digit PIN to confirm';
+
+  const modalVisible =
+    visible &&
+    !isLocked &&
+    !bossModeActive &&
+    (openedSession === undefined || openedSession === lockSessionId);
 
   return (
     <Modal
-      visible={visible}
+      visible={modalVisible}
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={handleClose}
@@ -106,17 +141,14 @@ export function PinSetupModal({
       <View style={styles.container}>
         <View style={styles.header}>
           <Pressable onPress={handleClose} style={styles.cancelBtn}>
-            <Text style={styles.cancelText}>Cancel</Text>
+            <Text style={[styles.cancelText, { color: accent.color }]}>Cancel</Text>
           </Pressable>
         </View>
 
         <View style={styles.top}>
           <Text style={styles.title}>{title}</Text>
           <Text style={[styles.subtitle, error ? styles.errorText : null]}>
-            {error ||
-              (step === 'enter'
-                ? 'Stored securely as a salted hash in iOS Keychain'
-                : 'Re-enter your 4-digit PIN to confirm')}
+            {error || helperText}
           </Text>
 
           <View style={styles.dotsRow}>

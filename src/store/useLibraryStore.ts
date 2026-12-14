@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
+import type { LibraryBackupPayload } from '@/services/storage/backup';
 import { asyncStateStorage, LIBRARY_STORAGE_KEY } from './storage';
 
 const MAX_HISTORY_ITEMS = 200;
@@ -43,6 +44,7 @@ export interface LibraryStore extends LibraryDataState {
   removeRecentSearch: (query: string) => void;
   clearHistory: () => void;
   clearRecentSearches: () => void;
+  importBackup: (payload: LibraryBackupPayload, mode: 'merge' | 'replace') => void;
   resetAll: () => void;
 }
 
@@ -241,6 +243,81 @@ export const useLibraryStore = create<LibraryStore>()(
       },
 
       clearRecentSearches: () => set({ recentSearches: [] }),
+
+      importBackup: (payload, mode) => {
+        set((state) => {
+          if (mode === 'replace') {
+            const nextItems: Record<string, MediaItem> = { ...payload.itemsByKey };
+            for (const bm of payload.bookmarks) {
+              nextItems[getMediaKey(bm.providerId, bm.id)] = bm;
+            }
+            const nextData: LibraryDataState = {
+              bookmarks: payload.bookmarks,
+              history: state.history,
+              collections: payload.collections,
+              itemsByKey: nextItems,
+              recentSearches: state.recentSearches,
+            };
+            return {
+              bookmarks: nextData.bookmarks,
+              collections: nextData.collections,
+              itemsByKey: pruneUnreferencedItems(nextData),
+            };
+          }
+
+          // Merge bookmarks (dedup by providerId:id, incoming first for visibility)
+          const existingBmKeys = new Set(
+            state.bookmarks.map((b) => getMediaKey(b.providerId, b.id)),
+          );
+          const mergedBookmarks = [
+            ...state.bookmarks,
+            ...payload.bookmarks.filter(
+              (b) => !existingBmKeys.has(getMediaKey(b.providerId, b.id)),
+            ),
+          ];
+
+          // Merge collections (union itemIds when IDs match, append new collections)
+          const colMap = new Map<string, MediaCollection>(
+            state.collections.map((c) => [c.id, { ...c, itemIds: [...c.itemIds] }]),
+          );
+          for (const incomingCol of payload.collections) {
+            const existing = colMap.get(incomingCol.id);
+            if (existing) {
+              const seen = new Set(existing.itemIds);
+              for (const id of incomingCol.itemIds) {
+                if (!seen.has(id)) {
+                  existing.itemIds.push(id);
+                  seen.add(id);
+                }
+              }
+            } else {
+              colMap.set(incomingCol.id, { ...incomingCol, itemIds: [...incomingCol.itemIds] });
+            }
+          }
+
+          const mergedItems: Record<string, MediaItem> = {
+            ...state.itemsByKey,
+            ...payload.itemsByKey,
+          };
+          for (const bm of payload.bookmarks) {
+            mergedItems[getMediaKey(bm.providerId, bm.id)] = bm;
+          }
+
+          const nextData: LibraryDataState = {
+            bookmarks: mergedBookmarks,
+            history: state.history,
+            collections: Array.from(colMap.values()),
+            itemsByKey: mergedItems,
+            recentSearches: state.recentSearches,
+          };
+
+          return {
+            bookmarks: nextData.bookmarks,
+            collections: nextData.collections,
+            itemsByKey: pruneUnreferencedItems(nextData),
+          };
+        });
+      },
 
       resetAll: () => set({ ...initialData }),
     }),

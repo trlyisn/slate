@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { EPORNER_WEBVIEW_POLICY } from '@/services/providers/eporner';
+import { REDTUBE_WEBVIEW_POLICY } from '@/services/providers/redtube';
 import { buildHardeningScript } from '../hardeningScript';
 import { isAllowedNavigationUrl } from '../policy';
 
@@ -51,6 +52,21 @@ describe('isAllowedNavigationUrl', () => {
     expect(isAllowedNavigationUrl('mailto:test@example.com', EPORNER_WEBVIEW_POLICY)).toBe(false);
     expect(isAllowedNavigationUrl('', EPORNER_WEBVIEW_POLICY)).toBe(false);
   });
+
+  it('allows RedTube embeds and blocks spoofed domains', () => {
+    expect(
+      isAllowedNavigationUrl('https://embed.redtube.com/?id=317681621', REDTUBE_WEBVIEW_POLICY),
+    ).toBe(true);
+    expect(
+      isAllowedNavigationUrl('https://www.redtube.com/317681621', REDTUBE_WEBVIEW_POLICY),
+    ).toBe(true);
+    expect(
+      isAllowedNavigationUrl('https://notredtube.com/?id=1', REDTUBE_WEBVIEW_POLICY),
+    ).toBe(false);
+    expect(
+      isAllowedNavigationUrl('https://syndication.exosrv.com/ad', REDTUBE_WEBVIEW_POLICY),
+    ).toBe(false);
+  });
 });
 
 describe('buildHardeningScript', () => {
@@ -80,7 +96,8 @@ describe('native/ios/slate-content-rules.json', () => {
 
   it('contains valid non-empty Safari Content Blocker rules using ASCII-only regexes', () => {
     expect(Array.isArray(rules)).toBe(true);
-    expect(rules.length).toBeGreaterThanOrEqual(3);
+    expect(rules.length).toBeGreaterThanOrEqual(4);
+    expect(raw).toContain('*redtube.com');
 
     for (const rule of rules) {
       const filter = rule.trigger['url-filter'];

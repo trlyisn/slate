@@ -41,6 +41,16 @@
   },
   {
     "trigger": {
+      "url-filter": ".*",
+      "if-domain": ["*redtube.com"]
+    },
+    "action": {
+      "type": "css-display-none",
+      "selector": ".ad-overlay, .video-ad, .popunder, #ad_box, .mgp_outlink, .mgp_adOverlay, .mgp_cta, .rt-ad, iframe[src*='ads'], iframe[src*='trafficjunky']"
+    }
+  },
+  {
+    "trigger": {
       "url-filter": ".*"
     },
     "action": {

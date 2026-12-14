@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { SortOption } from '@/services/providers/types';
 import { colors, radii, spacing } from '@/theme/tokens';
+import { useAccent } from '@/theme/useAccent';
 
 const SORT_LABELS: Record<SortOption, string> = {
   popular: 'Popular',
@@ -33,6 +34,8 @@ export function FilterBar({
   activeTag = null,
   onTagChange,
 }: FilterBarProps) {
+  const accent = useAccent();
+
   return (
     <View style={styles.wrapper}>
       <ScrollView
@@ -67,7 +70,7 @@ export function FilterBar({
         <Pressable
           style={({ pressed }) => [
             styles.chip,
-            hdOnly && styles.hdChipActive,
+            hdOnly && { backgroundColor: accent.color, borderColor: accent.color },
             pressed && styles.pressed,
           ]}
           onPress={() => {
@@ -75,7 +78,9 @@ export function FilterBar({
             onToggleHd();
           }}
         >
-          <Text style={[styles.chipText, hdOnly && styles.chipTextActive]}>HD Only</Text>
+          <Text style={[styles.chipText, hdOnly && { color: accent.onAccent, fontWeight: '700' }]}>
+            HD Only
+          </Text>
         </Pressable>
 
         {onTagChange && tags.length > 0 ? (
@@ -88,7 +93,7 @@ export function FilterBar({
                   key={tag}
                   style={({ pressed }) => [
                     styles.tagChip,
-                    selected && styles.tagChipActive,
+                    selected && { backgroundColor: accent.tint, borderColor: accent.color },
                     pressed && styles.pressed,
                   ]}
                   onPress={() => {
@@ -96,7 +101,14 @@ export function FilterBar({
                     onTagChange(selected ? null : tag);
                   }}
                 >
-                  <Text style={[styles.tagText, selected && styles.tagTextActive]}>#{tag}</Text>
+                  <Text
+                    style={[
+                      styles.tagText,
+                      selected && { color: accent.color, fontWeight: '600' },
+                    ]}
+                  >
+                    #{tag}
+                  </Text>
                 </Pressable>
               );
             })}

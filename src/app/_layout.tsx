@@ -9,12 +9,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppLockOverlay } from '@/components/AppLockOverlay';
 import { AppSwitcherShieldFallback } from '@/components/AppSwitcherShieldFallback';
+import { BossModeCalculator } from '@/components/BossModeCalculator';
 import {
   syncContentBlockerPreference,
   syncPrivacyShieldPreference,
 } from '@/services/native/bridge';
 import { shouldRequireUnlock } from '@/services/security/lockPolicy';
 import { hasPin } from '@/services/security/pin';
+import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors } from '@/theme/tokens';
 
@@ -22,35 +24,40 @@ export default function RootLayout() {
   const hydrated = useSettingsStore((s) => s.hydrated);
   const lockEnabled = useSettingsStore((s) => s.lockEnabled);
   const biometricsEnabled = useSettingsStore((s) => s.biometricsEnabled);
+  const decoyPinEnabled = useSettingsStore((s) => s.decoyPinEnabled);
   const privacyShieldEnabled = useSettingsStore((s) => s.privacyShieldEnabled);
   const contentBlockerEnabled = useSettingsStore((s) => s.contentBlockerEnabled);
 
-  const [isLocked, setIsLocked] = useState(false);
-  const [lockSessionId, setLockSessionId] = useState(0);
+  const isLocked = useSecurityUiStore((s) => s.isLocked);
+  const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
+  const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const unlock = useSecurityUiStore((s) => s.unlock);
+  const enterBossMode = useSecurityUiStore((s) => s.enterBossMode);
+  const exitBossMode = useSecurityUiStore((s) => s.exitBossMode);
+  const setBiometricInFlight = useSecurityUiStore((s) => s.setBiometricInFlight);
+
   const [appState, setAppState] = useState<AppStateStatus>(
     (AppState.currentState as AppStateStatus | null | undefined) ?? 'active',
   );
   const bootCheckedRef = useRef(false);
   const lastBackgroundAtRef = useRef<number | null>(null);
-  const isLockedRef = useRef(false);
-  const biometricInFlightRef = useRef(false);
-
-  const lockApp = useCallback(() => {
-    if (isLockedRef.current) return;
-    isLockedRef.current = true;
-    setLockSessionId((prev) => prev + 1);
-    setIsLocked(true);
-  }, []);
 
   const handleUnlock = useCallback(() => {
     lastBackgroundAtRef.current = null;
-    isLockedRef.current = false;
-    setIsLocked(false);
-  }, []);
+    unlock();
+  }, [unlock]);
 
-  const handleBiometricActiveChange = useCallback((active: boolean) => {
-    biometricInFlightRef.current = active;
-  }, []);
+  const handleDecoyUnlock = useCallback(() => {
+    lastBackgroundAtRef.current = null;
+    enterBossMode();
+  }, [enterBossMode]);
+
+  const handleBiometricActiveChange = useCallback(
+    (active: boolean) => {
+      setBiometricInFlight(active);
+    },
+    [setBiometricInFlight],
+  );
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
@@ -67,14 +74,14 @@ export default function RootLayout() {
       if (lockEnabled) {
         hasPin().then((exists) => {
           if (exists) {
-            lockApp();
+            useSecurityUiStore.getState().lockNow();
           } else {
             useSettingsStore.getState().setLockEnabled(false);
           }
         });
       }
     }
-  }, [hydrated, lockEnabled, privacyShieldEnabled, contentBlockerEnabled, lockApp]);
+  }, [hydrated, lockEnabled, privacyShieldEnabled, contentBlockerEnabled]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -93,7 +100,8 @@ export default function RootLayout() {
         const bgAt = lastBackgroundAtRef.current;
         lastBackgroundAtRef.current = null;
 
-        if (isLockedRef.current || biometricInFlightRef.current || bgAt === null) {
+        const sec = useSecurityUiStore.getState();
+        if (sec.isLocked || sec.bossModeActive || sec.biometricInFlight || bgAt === null) {
           return;
         }
 
@@ -107,8 +115,14 @@ export default function RootLayout() {
           });
           if (requireUnlock) {
             hasPin().then((exists) => {
-              if (exists && !isLockedRef.current && !biometricInFlightRef.current) {
-                lockApp();
+              const latestSec = useSecurityUiStore.getState();
+              if (
+                exists &&
+                !latestSec.isLocked &&
+                !latestSec.bossModeActive &&
+                !latestSec.biometricInFlight
+              ) {
+                latestSec.lockNow();
               }
             });
           }
@@ -117,9 +131,10 @@ export default function RootLayout() {
     });
 
     return () => subscription.remove();
-  }, [lockApp]);
+  }, []);
 
-  const showJsShield = privacyShieldEnabled && appState !== 'active' && !isLocked;
+  const showJsShield =
+    privacyShieldEnabled && appState !== 'active' && !isLocked && !bossModeActive;
 
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -161,9 +176,12 @@ export default function RootLayout() {
             key={lockSessionId}
             visible={isLocked}
             biometricsEnabled={biometricsEnabled}
+            decoyPinEnabled={decoyPinEnabled}
             onUnlock={handleUnlock}
+            onDecoyUnlock={handleDecoyUnlock}
             onBiometricStateChange={handleBiometricActiveChange}
           />
+          <BossModeCalculator visible={bossModeActive} onExit={exitBossMode} />
         </View>
       </SafeAreaProvider>
     </GestureHandlerRootView>

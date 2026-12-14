@@ -12,13 +12,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { verifyPin } from '@/services/security/pin';
+import { verifyDecoyPin, verifyPin } from '@/services/security/pin';
 import { colors, radii, spacing } from '@/theme/tokens';
 
 interface AppLockOverlayProps {
   visible: boolean;
   biometricsEnabled: boolean;
+  decoyPinEnabled?: boolean;
   onUnlock: () => void;
+  onDecoyUnlock?: () => void;
   onBiometricStateChange?: (active: boolean) => void;
 }
 
@@ -32,7 +34,9 @@ const KEYPAD_ROWS = [
 export function AppLockOverlay({
   visible,
   biometricsEnabled,
+  decoyPinEnabled = false,
   onUnlock,
+  onDecoyUnlock,
   onBiometricStateChange,
 }: AppLockOverlayProps) {
   const insets = useSafeAreaInsets();
@@ -123,17 +127,30 @@ export function AppLockOverlay({
     if (nextPin.length === 4) {
       setChecking(true);
       const ok = await verifyPin(nextPin);
-      setChecking(false);
       if (ok) {
+        setChecking(false);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setPin('');
         onUnlock();
-      } else {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-        setErrorMsg('Incorrect PIN');
-        triggerShake();
-        setTimeout(() => setPin(''), 180);
+        return;
       }
+
+      if (decoyPinEnabled && onDecoyUnlock) {
+        const isDecoy = await verifyDecoyPin(nextPin);
+        if (isDecoy) {
+          setChecking(false);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          setPin('');
+          onDecoyUnlock();
+          return;
+        }
+      }
+
+      setChecking(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      setErrorMsg('Incorrect PIN');
+      triggerShake();
+      setTimeout(() => setPin(''), 180);
     }
   };
 

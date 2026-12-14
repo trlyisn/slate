@@ -15,7 +15,9 @@ import {
 
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
+import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
+import { useAccent } from '@/theme/useAccent';
 
 interface CollectionSheetProps {
   item: MediaItem | null;
@@ -24,10 +26,27 @@ interface CollectionSheetProps {
 }
 
 export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps) {
+  const accent = useAccent();
+  const isLocked = useSecurityUiStore((s) => s.isLocked);
+  const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
+
   const [newName, setNewName] = useState('');
+  const [openedSession] = useState<{ itemKey: string | null; session: number }>({
+    itemKey: null,
+    session: lockSessionId,
+  });
   const collections = useLibraryStore((s) => s.collections);
   const createCollection = useLibraryStore((s) => s.createCollection);
   const toggleItemInCollection = useLibraryStore((s) => s.toggleItemInCollection);
+
+  // Immediately close the modal when app locks or enters Boss Mode.
+  const modalVisible =
+    visible &&
+    item !== null &&
+    !isLocked &&
+    !bossModeActive &&
+    openedSession.session === lockSessionId;
 
   if (!item) return null;
   const mediaKey = getMediaKey(item.providerId, item.id);
@@ -45,7 +64,7 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
 
   return (
     <Modal
-      visible={visible}
+      visible={modalVisible}
       transparent
       animationType="slide"
       onRequestClose={onClose}
@@ -70,7 +89,7 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
               accessibilityRole="button"
               accessibilityLabel="Done"
             >
-              <Text style={styles.doneText}>Done</Text>
+              <Text style={[styles.doneText, { color: accent.color }]}>Done</Text>
             </Pressable>
           </View>
 
@@ -90,11 +109,12 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
               disabled={!newName.trim()}
               style={({ pressed }) => [
                 styles.addBtn,
+                { backgroundColor: accent.color },
                 !newName.trim() && styles.addBtnDisabled,
                 pressed && styles.pressed,
               ]}
             >
-              <Ionicons name="add" size={20} color={colors.textPrimary} />
+              <Ionicons name="add" size={20} color={accent.onAccent} />
             </Pressable>
           </View>
 
@@ -119,7 +139,7 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
                       <Ionicons
                         name={included ? 'folder' : 'folder-outline'}
                         size={22}
-                        color={included ? colors.accent : colors.textSecondary}
+                        color={included ? accent.color : colors.textSecondary}
                       />
                       <View>
                         <Text style={styles.rowName}>{col.name}</Text>
@@ -131,7 +151,7 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
                     <Ionicons
                       name={included ? 'checkmark-circle' : 'ellipse-outline'}
                       size={22}
-                      color={included ? colors.accent : colors.textTertiary}
+                      color={included ? accent.color : colors.textTertiary}
                     />
                   </Pressable>
                 );

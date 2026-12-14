@@ -26,22 +26,31 @@ import {
 } from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
+import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '@/theme/tokens';
+import { useAccent } from '@/theme/useAccent';
 
 export default function FeedScreen() {
   const insets = useSafeAreaInsets();
+  const accent = useAccent();
   const activeProviderId = useSettingsStore((s) => s.activeProviderId);
   const setActiveProviderId = useSettingsStore((s) => s.setActiveProviderId);
   const layoutMode = useSettingsStore((s) => s.layoutMode);
   const toggleLayoutMode = useSettingsStore((s) => s.toggleLayoutMode);
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const toggleIncognitoMode = useSettingsStore((s) => s.toggleIncognitoMode);
+  const lockEnabled = useSettingsStore((s) => s.lockEnabled);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
   const contentPreference = useSettingsStore((s) => s.contentPreference);
   const setContentPreference = useSettingsStore((s) => s.setContentPreference);
 
+  const lockNow = useSecurityUiStore((s) => s.lockNow);
+  const enterBossMode = useSecurityUiStore((s) => s.enterBossMode);
+  const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
+
   const bookmarks = useLibraryStore((s) => s.bookmarks);
+  const history = useLibraryStore((s) => s.history);
   const toggleBookmark = useLibraryStore((s) => s.toggleBookmark);
   const putCachedItem = usePlayerCacheStore((s) => s.put);
 
@@ -55,7 +64,13 @@ export default function FeedScreen() {
     [bookmarks],
   );
 
+  const watchedSet = useMemo(
+    () => new Set(history.map((h) => getMediaKey(h.item.providerId, h.item.id))),
+    [history],
+  );
+
   const [sort, setSort] = useState<SortOption>('popular');
+  const effectiveSort = provider.supportedSorts.includes(sort) ? sort : 'popular';
   const [hdState, setHdState] = useState<{ base: boolean; value: boolean }>({
     base: hdOnlyDefault,
     value: hdOnlyDefault,
@@ -71,12 +86,16 @@ export default function FeedScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [collectionItem, setCollectionItem] = useState<MediaItem | null>(null);
+  const [collectionState, setCollectionState] = useState<{
+    item: MediaItem | null;
+    session: number;
+  }>({ item: null, session: -1 });
   const [loadedKey, setLoadedKey] = useState('');
   const requestIdRef = useRef(0);
   const flatListRef = useRef<FlatList<MediaItem>>(null);
+  const brandTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
 
-  const fetchKey = `${provider.id}|${sort}|${hdOnly}|${contentPreference}|${activeTag ?? ''}`;
+  const fetchKey = `${provider.id}|${effectiveSort}|${hdOnly}|${contentPreference}|${activeTag ?? ''}`;
   const isRefreshingFilter = loadedKey !== '' && loadedKey !== fetchKey;
 
   const loadPage = useCallback(
@@ -94,7 +113,7 @@ export default function FeedScreen() {
       const targetProvider = opts?.providerId
         ? getProvider(opts.providerId) ?? getDefaultProvider()
         : provider;
-      const targetSort = opts?.sort ?? sort;
+      const targetSort = opts?.sort ?? effectiveSort;
       const targetHd = opts?.hdOnly ?? hdOnly;
       const targetTag = opts?.tag !== undefined ? opts.tag : activeTag;
 
@@ -136,7 +155,7 @@ export default function FeedScreen() {
         }
       }
     },
-    [provider, sort, hdOnly, contentPreference, activeTag, fetchKey],
+    [provider, effectiveSort, hdOnly, contentPreference, activeTag, fetchKey],
   );
 
   useEffect(() => {
@@ -146,7 +165,7 @@ export default function FeedScreen() {
       .getFeed({
         page: 1,
         perPage: 30,
-        sort,
+        sort: effectiveSort,
         hdOnly,
         contentPreference,
         tag: activeTag ?? undefined,
@@ -172,7 +191,7 @@ export default function FeedScreen() {
     return () => {
       cancelled = true;
     };
-  }, [provider, sort, hdOnly, contentPreference, activeTag, fetchKey]);
+  }, [provider, effectiveSort, hdOnly, contentPreference, activeTag, fetchKey]);
 
   const handleOpenItem = useCallback(
     (item: MediaItem) => {
@@ -211,17 +230,48 @@ export default function FeedScreen() {
     setActiveTag(nextTag);
   };
 
+  const handleBrandTap = () => {
+    const now = Date.now();
+    if (now - brandTapRef.current.lastAt > 900) {
+      brandTapRef.current = { count: 1, lastAt: now };
+      return;
+    }
+    const nextCount = brandTapRef.current.count + 1;
+    if (nextCount >= 3) {
+      brandTapRef.current = { count: 0, lastAt: 0 };
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      enterBossMode();
+    } else {
+      brandTapRef.current = { count: nextCount, lastAt: now };
+    }
+  };
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Text style={styles.brand}>Slate</Text>
+          <Pressable onPress={handleBrandTap} accessibilityLabel="Slate">
+            <Text style={styles.brand}>Slate</Text>
+          </Pressable>
           <ProviderSwitcher
             activeProviderId={provider.id}
             onSelect={handleProviderSelect}
           />
         </View>
         <View style={styles.headerRight}>
+          {lockEnabled ? (
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                lockNow();
+              }}
+              style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Lock app now"
+            >
+              <Ionicons name="lock-closed-outline" size={19} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -269,10 +319,10 @@ export default function FeedScreen() {
       ) : null}
 
       {contentPreference !== 'standard' ? (
-        <View style={styles.contentFilterBanner}>
+        <View style={[styles.contentFilterBanner, { backgroundColor: accent.tint }]}>
           <View style={styles.contentFilterLeft}>
-            <Ionicons name="funnel" size={13} color={colors.accent} />
-            <Text style={styles.contentFilterText}>
+            <Ionicons name="funnel" size={13} color={accent.color} />
+            <Text style={[styles.contentFilterText, { color: accent.color }]}>
               Filter: {getContentPreferenceLabel(contentPreference)}
             </Text>
           </View>
@@ -294,7 +344,7 @@ export default function FeedScreen() {
 
       <FilterBar
         supportedSorts={provider.supportedSorts}
-        sort={sort}
+        sort={effectiveSort}
         onSortChange={handleSortChange}
         hdOnly={hdOnly}
         onToggleHd={handleToggleHd}
@@ -346,16 +396,23 @@ export default function FeedScreen() {
               loadPage(page + 1, 'append');
             }
           }}
-          renderItem={({ item }) => (
-            <VideoCard
-              item={item}
-              mode={layoutMode}
-              bookmarked={bookmarkSet.has(getMediaKey(item.providerId, item.id))}
-              onPress={handleOpenItem}
-              onToggleBookmark={toggleBookmark}
-              onOpenCollections={setCollectionItem}
-            />
-          )}
+          renderItem={({ item }) => {
+            const key = getMediaKey(item.providerId, item.id);
+            return (
+              <VideoCard
+                item={item}
+                mode={layoutMode}
+                bookmarked={bookmarkSet.has(key)}
+                watched={watchedSet.has(key)}
+                showProviderBadge={provider.id === 'all'}
+                onPress={handleOpenItem}
+                onToggleBookmark={toggleBookmark}
+                onOpenCollections={(selected) =>
+                  setCollectionState({ item: selected, session: lockSessionId })
+                }
+              />
+            );
+          }}
           ListEmptyComponent={
             <View style={styles.centerEmpty}>
               <Ionicons name="film-outline" size={36} color={colors.textTertiary} />
@@ -373,9 +430,10 @@ export default function FeedScreen() {
       )}
 
       <CollectionSheet
-        item={collectionItem}
-        visible={collectionItem !== null}
-        onClose={() => setCollectionItem(null)}
+        key={collectionState.session}
+        item={collectionState.session === lockSessionId ? collectionState.item : null}
+        visible={collectionState.item !== null && collectionState.session === lockSessionId}
+        onClose={() => setCollectionState({ item: null, session: -1 })}
       />
     </View>
   );

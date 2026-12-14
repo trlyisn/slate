@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Keyboard,
   Pressable,
@@ -17,8 +18,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CollectionSheet } from '@/components/CollectionSheet';
 import { FilterBar } from '@/components/FilterBar';
+import { MatrixRainOverlay } from '@/components/MatrixRainOverlay';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
 import { VideoCard } from '@/components/VideoCard';
+import { detectSearchEasterEgg } from '@/services/easterEggs/searchTricks';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
 import {
   getContentPreferenceLabel,
@@ -28,11 +31,14 @@ import {
 } from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
+import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '@/theme/tokens';
+import { useAccent } from '@/theme/useAccent';
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
+  const accent = useAccent();
   const activeProviderId = useSettingsStore((s) => s.activeProviderId);
   const setActiveProviderId = useSettingsStore((s) => s.setActiveProviderId);
   const layoutMode = useSettingsStore((s) => s.layoutMode);
@@ -42,7 +48,10 @@ export default function SearchScreen() {
   const contentPreference = useSettingsStore((s) => s.contentPreference);
   const setContentPreference = useSettingsStore((s) => s.setContentPreference);
 
+  const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
+
   const bookmarks = useLibraryStore((s) => s.bookmarks);
+  const history = useLibraryStore((s) => s.history);
   const recentSearches = useLibraryStore((s) => s.recentSearches);
   const toggleBookmark = useLibraryStore((s) => s.toggleBookmark);
   const addRecentSearch = useLibraryStore((s) => s.addRecentSearch);
@@ -60,9 +69,15 @@ export default function SearchScreen() {
     [bookmarks],
   );
 
+  const watchedSet = useMemo(
+    () => new Set(history.map((h) => getMediaKey(h.item.providerId, h.item.id))),
+    [history],
+  );
+
   const [inputText, setInputText] = useState('');
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [sort, setSort] = useState<SortOption>('popular');
+  const effectiveSort = provider.supportedSorts.includes(sort) ? sort : 'popular';
   const [hdState, setHdState] = useState<{ base: boolean; value: boolean }>({
     base: hdOnlyDefault,
     value: hdOnlyDefault,
@@ -75,14 +90,66 @@ export default function SearchScreen() {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [collectionItem, setCollectionItem] = useState<MediaItem | null>(null);
+  const [collectionState, setCollectionState] = useState<{
+    item: MediaItem | null;
+    session: number;
+  }>({ item: null, session: -1 });
   const [loadedKey, setLoadedKey] = useState('');
+
+  const [matrixVisible, setMatrixVisible] = useState(false);
+  const [easterToast, setEasterToast] = useState<string | null>(null);
+  const [spinAnim] = useState(() => new Animated.Value(0));
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const requestIdRef = useRef(0);
   const searchKey = submittedQuery
-    ? `${provider.id}|${submittedQuery}|${sort}|${hdOnly}|${contentPreference}`
+    ? `${provider.id}|${submittedQuery}|${effectiveSort}|${hdOnly}|${contentPreference}`
     : '';
   const isRefreshingSearch = Boolean(submittedQuery) && (loading || loadedKey !== searchKey);
+
+  const showToast = useCallback((message: string) => {
+    setEasterToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setEasterToast(null), 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const triggerEgg = useCallback(
+    (query: string) => {
+      const egg = detectSearchEasterEgg(query);
+      if (!egg) return;
+      if (egg === 'barrel-roll') {
+        spinAnim.setValue(0);
+        Animated.timing(spinAnim, {
+          toValue: 1,
+          duration: 750,
+          useNativeDriver: true,
+        }).start();
+        showToast('Did a barrel roll.');
+      } else if (egg === 'matrix') {
+        setMatrixVisible(true);
+        showToast('Wake up, Neo…');
+      } else if (egg === 'konami') {
+        const pattern = [0, 120, 240, 380, 540];
+        pattern.forEach((delay, idx) => {
+          setTimeout(() => {
+            Haptics.impactAsync(
+              idx % 2 === 0
+                ? Haptics.ImpactFeedbackStyle.Heavy
+                : Haptics.ImpactFeedbackStyle.Light,
+            ).catch(() => {});
+          }, delay);
+        });
+        showToast('↑ ↑ ↓ ↓ ← → ← → B A · +30 Stealth');
+      }
+    },
+    [spinAnim, showToast],
+  );
 
   const runSearch = useCallback(
     async (
@@ -98,7 +165,7 @@ export default function SearchScreen() {
       const targetProvider = opts?.providerId
         ? getProvider(opts.providerId) ?? getDefaultProvider()
         : provider;
-      const targetSort = opts?.sort ?? sort;
+      const targetSort = opts?.sort ?? effectiveSort;
       const targetHd = opts?.hdOnly ?? hdOnly;
       const reqKey = `${targetProvider.id}|${trimmed}|${targetSort}|${targetHd}|${contentPreference}`;
       if (append) setLoadingMore(true);
@@ -137,7 +204,7 @@ export default function SearchScreen() {
         }
       }
     },
-    [provider, sort, hdOnly, contentPreference],
+    [provider, effectiveSort, hdOnly, contentPreference],
   );
 
   useEffect(() => {
@@ -150,7 +217,7 @@ export default function SearchScreen() {
         query: submittedQuery,
         page: 1,
         perPage: 30,
-        sort,
+        sort: effectiveSort,
         hdOnly,
         contentPreference,
       })
@@ -176,12 +243,13 @@ export default function SearchScreen() {
     return () => {
       cancelled = true;
     };
-  }, [submittedQuery, provider, sort, hdOnly, contentPreference, searchKey]);
+  }, [submittedQuery, provider, effectiveSort, hdOnly, contentPreference, searchKey]);
 
   const handleSubmit = (raw?: string) => {
     const query = (raw ?? inputText).trim();
     if (!query) return;
     Keyboard.dismiss();
+    triggerEgg(query);
     setInputText(query);
     addRecentSearch(query, incognitoMode);
     if (query === submittedQuery) {
@@ -227,8 +295,18 @@ export default function SearchScreen() {
     [putCachedItem],
   );
 
+  const rotateDeg = spinAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <Animated.View
+      style={[
+        styles.container,
+        { paddingTop: insets.top, transform: [{ rotate: rotateDeg }] },
+      ]}
+    >
       <View style={styles.header}>
         <Text style={styles.title}>Search</Text>
         <View style={styles.headerRight}>
@@ -276,10 +354,10 @@ export default function SearchScreen() {
       </View>
 
       {contentPreference !== 'standard' ? (
-        <View style={styles.contentFilterBanner}>
+        <View style={[styles.contentFilterBanner, { backgroundColor: accent.tint }]}>
           <View style={styles.contentFilterLeft}>
-            <Ionicons name="funnel" size={13} color={colors.accent} />
-            <Text style={styles.contentFilterText}>
+            <Ionicons name="funnel" size={13} color={accent.color} />
+            <Text style={[styles.contentFilterText, { color: accent.color }]}>
               Filter: {getContentPreferenceLabel(contentPreference)}
             </Text>
           </View>
@@ -300,7 +378,7 @@ export default function SearchScreen() {
 
       <FilterBar
         supportedSorts={provider.supportedSorts}
-        sort={sort}
+        sort={effectiveSort}
         onSortChange={handleSortChange}
         hdOnly={hdOnly}
         onToggleHd={handleToggleHd}
@@ -326,7 +404,7 @@ export default function SearchScreen() {
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Recent Searches</Text>
                 <Pressable onPress={clearRecentSearches} hitSlop={8}>
-                  <Text style={styles.clearLink}>Clear</Text>
+                  <Text style={[styles.clearLink, { color: accent.color }]}>Clear</Text>
                 </Pressable>
               </View>
               <View style={styles.recentList}>
@@ -401,16 +479,23 @@ export default function SearchScreen() {
               runSearch(submittedQuery, page + 1, true);
             }
           }}
-          renderItem={({ item }) => (
-            <VideoCard
-              item={item}
-              mode={layoutMode}
-              bookmarked={bookmarkSet.has(getMediaKey(item.providerId, item.id))}
-              onPress={handleOpenItem}
-              onToggleBookmark={toggleBookmark}
-              onOpenCollections={setCollectionItem}
-            />
-          )}
+          renderItem={({ item }) => {
+            const key = getMediaKey(item.providerId, item.id);
+            return (
+              <VideoCard
+                item={item}
+                mode={layoutMode}
+                bookmarked={bookmarkSet.has(key)}
+                watched={watchedSet.has(key)}
+                showProviderBadge={provider.id === 'all'}
+                onPress={handleOpenItem}
+                onToggleBookmark={toggleBookmark}
+                onOpenCollections={(selected) =>
+                  setCollectionState({ item: selected, session: lockSessionId })
+                }
+              />
+            );
+          }}
           ListEmptyComponent={
             <View style={styles.centerEmpty}>
               <Ionicons name="search-outline" size={34} color={colors.textTertiary} />
@@ -427,12 +512,24 @@ export default function SearchScreen() {
         />
       )}
 
-      <CollectionSheet
-        item={collectionItem}
-        visible={collectionItem !== null}
-        onClose={() => setCollectionItem(null)}
+      <MatrixRainOverlay
+        visible={matrixVisible}
+        onFinished={() => setMatrixVisible(false)}
       />
-    </View>
+
+      {easterToast ? (
+        <View style={[styles.toastPill, { bottom: insets.bottom + 94 }]} pointerEvents="none">
+          <Text style={styles.toastText}>{easterToast}</Text>
+        </View>
+      ) : null}
+
+      <CollectionSheet
+        key={collectionState.session}
+        item={collectionState.session === lockSessionId ? collectionState.item : null}
+        visible={collectionState.item !== null && collectionState.session === lockSessionId}
+        onClose={() => setCollectionState({ item: null, session: -1 })}
+      />
+    </Animated.View>
   );
 }
 
@@ -641,5 +738,21 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.75,
+  },
+  toastPill: {
+    position: 'absolute',
+    alignSelf: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(20, 20, 22, 0.94)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.2)',
+    zIndex: 600,
+  },
+  toastText: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

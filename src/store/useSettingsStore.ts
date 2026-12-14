@@ -7,6 +7,7 @@ import {
 } from '@/services/native/bridge';
 import type { ContentPreference } from '@/services/providers/types';
 import type { RelockTimeout } from '@/services/security/lockPolicy';
+import type { AccentThemeId } from '@/theme/accents';
 import { asyncStateStorage, SETTINGS_STORAGE_KEY } from './storage';
 
 export type LayoutMode = 'single' | 'grid';
@@ -23,6 +24,9 @@ interface SettingsDataState {
   hdOnlyDefault: boolean;
   contentPreference: ContentPreference;
   lifetimeBlockedCount: number;
+  accentTheme: AccentThemeId;
+  phosphorThemeUnlocked: boolean;
+  decoyPinEnabled: boolean;
 }
 
 export interface SettingsStore extends SettingsDataState {
@@ -41,6 +45,9 @@ export interface SettingsStore extends SettingsDataState {
   setHdOnlyDefault: (enabled: boolean) => void;
   setContentPreference: (pref: ContentPreference) => void;
   incrementBlockedCount: (delta?: number) => void;
+  setAccentTheme: (theme: AccentThemeId) => void;
+  unlockPhosphorTheme: () => void;
+  setDecoyPinEnabled: (enabled: boolean) => void;
   resetAll: () => void;
 }
 
@@ -56,6 +63,9 @@ const initialSettings: SettingsDataState = {
   hdOnlyDefault: true,
   contentPreference: 'standard',
   lifetimeBlockedCount: 0,
+  accentTheme: 'blue',
+  phosphorThemeUnlocked: false,
+  decoyPinEnabled: false,
 };
 
 export const useSettingsStore = create<SettingsStore>()(
@@ -103,6 +113,12 @@ export const useSettingsStore = create<SettingsStore>()(
           lifetimeBlockedCount: state.lifetimeBlockedCount + Math.max(0, delta),
         })),
 
+      setAccentTheme: (accentTheme) => set({ accentTheme }),
+
+      unlockPhosphorTheme: () => set({ phosphorThemeUnlocked: true }),
+
+      setDecoyPinEnabled: (decoyPinEnabled) => set({ decoyPinEnabled }),
+
       resetAll: () => {
         syncPrivacyShieldPreference(initialSettings.privacyShieldEnabled);
         syncContentBlockerPreference(initialSettings.contentBlockerEnabled);
@@ -124,6 +140,9 @@ export const useSettingsStore = create<SettingsStore>()(
         hdOnlyDefault: state.hdOnlyDefault,
         contentPreference: state.contentPreference,
         lifetimeBlockedCount: state.lifetimeBlockedCount,
+        accentTheme: state.accentTheme,
+        phosphorThemeUnlocked: state.phosphorThemeUnlocked,
+        decoyPinEnabled: state.decoyPinEnabled,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {

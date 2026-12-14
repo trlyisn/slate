@@ -18,10 +18,16 @@ import { Image } from 'expo-image';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
+import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
+import { useAccent } from '@/theme/useAccent';
 
 export default function CollectionDetailScreen() {
   const insets = useSafeAreaInsets();
+  const accent = useAccent();
+  const isLocked = useSecurityUiStore((s) => s.isLocked);
+  const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
   const params = useLocalSearchParams<{ id?: string }>();
   const collectionId = Array.isArray(params.id) ? params.id[0] : params.id ?? '';
 
@@ -34,8 +40,13 @@ export default function CollectionDetailScreen() {
   const removeItemFromCollection = useLibraryStore((s) => s.removeItemFromCollection);
   const putCachedItem = usePlayerCacheStore((s) => s.put);
 
-  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameSession, setRenameSession] = useState<number | null>(null);
   const [nameInput, setNameInput] = useState('');
+  const renameOpen =
+    renameSession !== null &&
+    !isLocked &&
+    !bossModeActive &&
+    renameSession === lockSessionId;
 
   const resolvedItems = useMemo(() => {
     if (!collection) return [];
@@ -56,7 +67,7 @@ export default function CollectionDetailScreen() {
     const trimmed = nameInput.trim();
     if (!trimmed || !collection) return;
     renameCollection(collection.id, trimmed);
-    setRenameOpen(false);
+    setRenameSession(null);
   };
 
   const handleDelete = () => {
@@ -97,7 +108,7 @@ export default function CollectionDetailScreen() {
               <Pressable
                 onPress={() => {
                   setNameInput(collection.name);
-                  setRenameOpen(true);
+                  setRenameSession(lockSessionId);
                 }}
                 hitSlop={8}
                 accessibilityLabel="Rename collection"
@@ -177,9 +188,9 @@ export default function CollectionDetailScreen() {
         visible={renameOpen}
         transparent
         animationType="fade"
-        onRequestClose={() => setRenameOpen(false)}
+        onRequestClose={() => setRenameSession(null)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setRenameOpen(false)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setRenameSession(null)}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
             <Text style={styles.modalTitle}>Rename Collection</Text>
             <TextInput
@@ -195,19 +206,20 @@ export default function CollectionDetailScreen() {
             <View style={styles.modalButtons}>
               <Pressable
                 style={styles.modalCancelBtn}
-                onPress={() => setRenameOpen(false)}
+                onPress={() => setRenameSession(null)}
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </Pressable>
               <Pressable
                 style={[
                   styles.modalSaveBtn,
+                  { backgroundColor: accent.color },
                   !nameInput.trim() && styles.modalSaveDisabled,
                 ]}
                 onPress={handleRenameSubmit}
                 disabled={!nameInput.trim()}
               >
-                <Text style={styles.modalSaveText}>Save</Text>
+                <Text style={[styles.modalSaveText, { color: accent.onAccent }]}>Save</Text>
               </Pressable>
             </View>
           </Pressable>

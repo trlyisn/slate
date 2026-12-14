@@ -17,17 +17,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CollectionSheet } from '@/components/CollectionSheet';
 import { HardenedWebView, type HardenedWebViewRef } from '@/components/HardenedWebView';
+import { getCrossedMilestone, getShieldRank } from '@/services/easterEggs/shieldRanks';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
+import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors, radii, spacing, tabularNums } from '@/theme/tokens';
+import { useAccent } from '@/theme/useAccent';
 
 const HUD_AUTO_HIDE_MS = 4000;
 
 export default function PlayerScreen() {
   const insets = useSafeAreaInsets();
+  const accent = useAccent();
+  const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
   const params = useLocalSearchParams<{ provider?: string; id?: string }>();
   const providerId = Array.isArray(params.provider) ? params.provider[0] : params.provider ?? 'eporner';
   const videoId = Array.isArray(params.id) ? params.id[0] : params.id ?? '';
@@ -50,11 +55,14 @@ export default function PlayerScreen() {
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [sessionBlocked, setSessionBlocked] = useState(0);
   const [hudVisible, setHudVisible] = useState(true);
-  const [collectionOpen, setCollectionOpen] = useState(false);
+  const [collectionSession, setCollectionSession] = useState<number | null>(null);
+  const [milestoneToast, setMilestoneToast] = useState<string | null>(null);
+  const collectionOpen = collectionSession === lockSessionId;
 
   const webViewRef = useRef<HardenedWebViewRef>(null);
   const [hudOpacity] = useState(() => new Animated.Value(1));
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const milestoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordedRef = useRef(false);
 
   const isBookmarked = useMemo(() => {
@@ -135,9 +143,24 @@ export default function PlayerScreen() {
     }
   }, [item, incognitoMode, recordWatch]);
 
+  useEffect(() => {
+    return () => {
+      if (milestoneTimerRef.current) clearTimeout(milestoneTimerRef.current);
+    };
+  }, []);
+
   const handleBlocked = useCallback(() => {
+    const prevCount = useSettingsStore.getState().lifetimeBlockedCount;
     setSessionBlocked((prev) => prev + 1);
     incrementBlockedCount(1);
+    const crossed = getCrossedMilestone(prevCount, prevCount + 1);
+    if (crossed !== null) {
+      const rank = getShieldRank(prevCount + 1);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setMilestoneToast(`${crossed} popups blocked · ${rank.title}`);
+      if (milestoneTimerRef.current) clearTimeout(milestoneTimerRef.current);
+      milestoneTimerRef.current = setTimeout(() => setMilestoneToast(null), 2600);
+    }
   }, [incrementBlockedCount]);
 
   const handleRevealHud = () => {
@@ -221,13 +244,13 @@ export default function PlayerScreen() {
                     <Ionicons
                       name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
                       size={19}
-                      color={isBookmarked ? colors.accent : colors.textPrimary}
+                      color={isBookmarked ? accent.color : colors.textPrimary}
                     />
                   </Pressable>
                   <Pressable
                     onPress={() => {
                       Haptics.selectionAsync().catch(() => {});
-                      setCollectionOpen(true);
+                      setCollectionSession(lockSessionId);
                     }}
                     style={({ pressed }) => [styles.hudBtn, pressed && styles.hudBtnPressed]}
                     accessibilityLabel="Add to collection"
@@ -265,11 +288,22 @@ export default function PlayerScreen() {
         )}
       </View>
 
+      {milestoneToast ? (
+        <View
+          style={[styles.milestonePill, { bottom: Math.max(insets.bottom, 16) + 18 }]}
+          pointerEvents="none"
+        >
+          <Ionicons name="shield-checkmark" size={14} color={colors.success} />
+          <Text style={styles.milestoneText}>{milestoneToast}</Text>
+        </View>
+      ) : null}
+
       <CollectionSheet
+        key={lockSessionId}
         item={item}
         visible={collectionOpen}
         onClose={() => {
-          setCollectionOpen(false);
+          setCollectionSession(null);
           scheduleHide();
         }}
       />
@@ -375,6 +409,24 @@ const styles = StyleSheet.create({
   recallText: {
     color: colors.textPrimary,
     fontSize: 12,
+    fontWeight: '600',
+  },
+  milestonePill: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.lg,
+    height: 36,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(12, 18, 14, 0.92)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(48, 209, 88, 0.4)',
+  },
+  milestoneText: {
+    color: colors.textPrimary,
+    fontSize: 13,
     fontWeight: '600',
   },
 });

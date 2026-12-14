@@ -20,8 +20,10 @@ import { VideoCard } from '@/components/VideoCard';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { type MediaCollection, useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
+import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
+import { useAccent } from '@/theme/useAccent';
 import { formatRelativeTime } from '@/utils/format';
 
 type Segment = 'saved' | 'collections' | 'history';
@@ -34,11 +36,28 @@ const SEGMENTS: { key: Segment; label: string }[] = [
 
 export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
+  const accent = useAccent();
+  const isLocked = useSecurityUiStore((s) => s.isLocked);
+  const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
+
   const [segment, setSegment] = useState<Segment>('saved');
-  const [collectionItem, setCollectionItem] = useState<MediaItem | null>(null);
-  const [modalMode, setModalMode] = useState<'create' | 'rename' | null>(null);
+  const [collectionState, setCollectionState] = useState<{
+    item: MediaItem | null;
+    session: number;
+  }>({ item: null, session: -1 });
+  const [modalState, setModalState] = useState<{
+    mode: 'create' | 'rename';
+    session: number;
+  } | null>(null);
   const [editingCollection, setEditingCollection] = useState<MediaCollection | null>(null);
   const [collectionName, setCollectionName] = useState('');
+
+  const modalVisible =
+    modalState !== null &&
+    !isLocked &&
+    !bossModeActive &&
+    modalState.session === lockSessionId;
 
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const layoutMode = useSettingsStore((s) => s.layoutMode);
@@ -69,25 +88,25 @@ export default function LibraryScreen() {
   const openCreateModal = () => {
     setEditingCollection(null);
     setCollectionName('');
-    setModalMode('create');
+    setModalState({ mode: 'create', session: lockSessionId });
   };
 
   const openRenameModal = (col: MediaCollection) => {
     setEditingCollection(col);
     setCollectionName(col.name);
-    setModalMode('rename');
+    setModalState({ mode: 'rename', session: lockSessionId });
   };
 
   const submitCollectionModal = () => {
     const trimmed = collectionName.trim();
     if (!trimmed) return;
-    if (modalMode === 'create') {
+    if (modalState?.mode === 'create') {
       createCollection(trimmed);
-    } else if (modalMode === 'rename' && editingCollection) {
+    } else if (modalState?.mode === 'rename' && editingCollection) {
       renameCollection(editingCollection.id, trimmed);
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    setModalMode(null);
+    setModalState(null);
     setCollectionName('');
     setEditingCollection(null);
   };
@@ -121,10 +140,14 @@ export default function LibraryScreen() {
         {segment === 'collections' ? (
           <Pressable
             onPress={openCreateModal}
-            style={({ pressed }) => [styles.actionPill, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.actionPill,
+              { backgroundColor: accent.color },
+              pressed && styles.pressed,
+            ]}
           >
-            <Ionicons name="add" size={18} color={colors.textPrimary} />
-            <Text style={styles.actionPillText}>New</Text>
+            <Ionicons name="add" size={18} color={accent.onAccent} />
+            <Text style={[styles.actionPillText, { color: accent.onAccent }]}>New</Text>
           </Pressable>
         ) : segment === 'history' && history.length > 0 ? (
           <Pressable
@@ -176,7 +199,9 @@ export default function LibraryScreen() {
               bookmarked
               onPress={openPlayer}
               onToggleBookmark={toggleBookmark}
-              onOpenCollections={setCollectionItem}
+              onOpenCollections={(selected) =>
+                setCollectionState({ item: selected, session: lockSessionId })
+              }
             />
           )}
           ListEmptyComponent={
@@ -257,8 +282,13 @@ export default function LibraryScreen() {
               <Text style={styles.emptyText}>
                 Create local folders to organize videos your way.
               </Text>
-              <Pressable style={styles.emptyBtn} onPress={openCreateModal}>
-                <Text style={styles.emptyBtnText}>Create Collection</Text>
+              <Pressable
+                style={[styles.emptyBtn, { backgroundColor: accent.color }]}
+                onPress={openCreateModal}
+              >
+                <Text style={[styles.emptyBtnText, { color: accent.onAccent }]}>
+                  Create Collection
+                </Text>
               </Pressable>
             </View>
           }
@@ -326,7 +356,7 @@ export default function LibraryScreen() {
                   size={19}
                   color={
                     bookmarkSet.has(getMediaKey(entry.item.providerId, entry.item.id))
-                      ? colors.accent
+                      ? accent.color
                       : colors.textSecondary
                   }
                 />
@@ -346,21 +376,22 @@ export default function LibraryScreen() {
       ) : null}
 
       <CollectionSheet
-        item={collectionItem}
-        visible={collectionItem !== null}
-        onClose={() => setCollectionItem(null)}
+        key={collectionState.session}
+        item={collectionState.session === lockSessionId ? collectionState.item : null}
+        visible={collectionState.item !== null && collectionState.session === lockSessionId}
+        onClose={() => setCollectionState({ item: null, session: -1 })}
       />
 
       <Modal
-        visible={modalMode !== null}
+        visible={modalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setModalMode(null)}
+        onRequestClose={() => setModalState(null)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setModalMode(null)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setModalState(null)}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
             <Text style={styles.modalTitle}>
-              {modalMode === 'rename' ? 'Rename Collection' : 'New Collection'}
+              {modalState?.mode === 'rename' ? 'Rename Collection' : 'New Collection'}
             </Text>
             <TextInput
               value={collectionName}
@@ -375,20 +406,21 @@ export default function LibraryScreen() {
             <View style={styles.modalButtons}>
               <Pressable
                 style={styles.modalCancelBtn}
-                onPress={() => setModalMode(null)}
+                onPress={() => setModalState(null)}
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </Pressable>
               <Pressable
                 style={[
                   styles.modalSaveBtn,
+                  { backgroundColor: accent.color },
                   !collectionName.trim() && styles.modalSaveDisabled,
                 ]}
                 onPress={submitCollectionModal}
                 disabled={!collectionName.trim()}
               >
-                <Text style={styles.modalSaveText}>
-                  {modalMode === 'rename' ? 'Save' : 'Create'}
+                <Text style={[styles.modalSaveText, { color: accent.onAccent }]}>
+                  {modalState?.mode === 'rename' ? 'Save' : 'Create'}
                 </Text>
               </Pressable>
             </View>
