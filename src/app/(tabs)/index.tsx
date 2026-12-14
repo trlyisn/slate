@@ -53,7 +53,6 @@ export default function FeedScreen() {
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const toggleIncognitoMode = useSettingsStore((s) => s.toggleIncognitoMode);
   const kittenMode = useSettingsStore((s) => s.kittenMode);
-  const toggleKittenMode = useSettingsStore((s) => s.toggleKittenMode);
   const lockEnabled = useSettingsStore((s) => s.lockEnabled);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
   const contentPreference = useSettingsStore((s) => s.contentPreference);
@@ -264,20 +263,14 @@ export default function FeedScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <AmbientBackdrop />
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Pressable
-            onPress={handleBrandTap}
-            style={styles.brandRow}
-            accessibilityLabel="Slate"
-          >
-            <Text style={styles.brand}>Slate</Text>
-            <View style={[styles.brandDot, { backgroundColor: accent.color }]} />
-          </Pressable>
-          <ProviderSwitcher
-            activeProviderId={provider.id}
-            onSelect={handleProviderSelect}
-          />
-        </View>
+        <Pressable
+          onPress={handleBrandTap}
+          style={styles.brandRow}
+          accessibilityLabel="Slate"
+        >
+          <Text style={styles.brand}>Slate</Text>
+          <View style={[styles.brandDot, { backgroundColor: accent.color }]} />
+        </Pressable>
         <View style={styles.headerRight}>
           {lockEnabled ? (
             <Pressable
@@ -301,31 +294,6 @@ export default function FeedScreen() {
               </LiquidGlassSurface>
             </Pressable>
           ) : null}
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              toggleKittenMode();
-            }}
-            hitSlop={4}
-            style={({ pressed }) => pressed && styles.pressed}
-            accessibilityRole="button"
-            accessibilityLabel={kittenMode ? 'Disable Kitten Mode' : 'Enable Kitten Mode'}
-          >
-            <LiquidGlassSurface
-              variant="regular"
-              interactive
-              borderRadius={radii.pill}
-              tintColor={kittenMode ? accent.tintStrong : undefined}
-              borderColor={kittenMode ? accent.borderStrong : undefined}
-              style={styles.headerBtn}
-            >
-              <Ionicons
-                name={kittenMode ? 'paw' : 'paw-outline'}
-                size={18}
-                color={kittenMode ? accent.color : colors.textPrimary}
-              />
-            </LiquidGlassSurface>
-          </Pressable>
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -416,6 +384,12 @@ export default function FeedScreen() {
       ) : null}
 
       <FilterBar
+        leading={
+          <ProviderSwitcher
+            activeProviderId={provider.id}
+            onSelect={handleProviderSelect}
+          />
+        }
         supportedSorts={provider.supportedSorts}
         sort={effectiveSort}
         onSortChange={handleSortChange}
@@ -528,14 +502,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    flexShrink: 1,
-    paddingRight: spacing.xs,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
   },
   brandRow: {
     flexDirection: 'row',
@@ -556,12 +524,12 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.sm,
     flexShrink: 0,
   },
   headerBtn: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -610,10 +578,10 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.md,
   },
   gridRow: {
-    gap: spacing.md,
+    gap: 14,
   },
   center: {
     flex: 1,

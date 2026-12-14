@@ -11,12 +11,14 @@ import { computeLibraryTelemetry } from '../telemetry';
 const runCalc = (keys: CalculatorKey[]) => {
   let state = initialCalculatorState;
   let exited = false;
+  let toggledKitten = false;
   for (const key of keys) {
     const res = pressCalculatorKey(state, key);
     state = res.state;
     if (res.triggeredSecretExit) exited = true;
+    if (res.triggeredKittenToggle) toggledKitten = true;
   }
-  return { state, exited };
+  return { state, exited, toggledKitten };
 };
 
 describe('calculator engine', () => {
@@ -30,10 +32,32 @@ describe('calculator engine', () => {
   it('triggers secret exit only on 1337= without pending operator', () => {
     const secret = runCalc(['1', '3', '3', '7', '=']);
     expect(secret.exited).toBe(true);
+    expect(secret.toggledKitten).toBe(false);
 
     const arithmetic = runCalc(['1', '3', '3', '7', '+', '1', '=']);
     expect(arithmetic.exited).toBe(false);
+    expect(arithmetic.toggledKitten).toBe(false);
     expect(arithmetic.state.display).toBe('1338');
+  });
+
+  it('triggers secret Kitten Mode toggle on 738= (PET) and 228= (CAT) without breaking math', () => {
+    const pet = runCalc(['7', '3', '8', '=']);
+    expect(pet.exited).toBe(true);
+    expect(pet.toggledKitten).toBe(true);
+
+    const cat = runCalc(['2', '2', '8', '=']);
+    expect(cat.exited).toBe(true);
+    expect(cat.toggledKitten).toBe(true);
+
+    const petMath = runCalc(['7', '3', '8', '+', '1', '=']);
+    expect(petMath.exited).toBe(false);
+    expect(petMath.toggledKitten).toBe(false);
+    expect(petMath.state.display).toBe('739');
+
+    const catMath = runCalc(['2', '2', '8', '*', '2', '=']);
+    expect(catMath.exited).toBe(false);
+    expect(catMath.toggledKitten).toBe(false);
+    expect(catMath.state.display).toBe('456');
   });
 });
 

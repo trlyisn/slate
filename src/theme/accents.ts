@@ -20,6 +20,7 @@ export interface AccentTheme {
   surfaceTint: string;
   surfaceElevatedTint: string;
   ambientGradient: readonly [string, string, string];
+  waveColors: readonly [string, string, string];
   glassTint: string;
   glassFallbackTint: string;
   glassRim: string;
@@ -44,6 +45,11 @@ export const ACCENT_THEMES: Record<AccentThemeId, AccentTheme> = {
       'rgba(10, 132, 255, 0.08)',
       'rgba(0, 0, 0, 0)',
     ],
+    waveColors: [
+      'rgba(10, 132, 255, 0.36)',
+      'rgba(94, 92, 230, 0.30)',
+      'rgba(50, 215, 255, 0.24)',
+    ],
     glassTint: 'rgba(10, 132, 255, 0.16)',
     glassFallbackTint: 'rgba(10, 132, 255, 0.14)',
     glassRim: 'rgba(10, 132, 255, 0.36)',
@@ -64,6 +70,11 @@ export const ACCENT_THEMES: Record<AccentThemeId, AccentTheme> = {
       'rgba(255, 55, 95, 0.30)',
       'rgba(255, 55, 95, 0.08)',
       'rgba(0, 0, 0, 0)',
+    ],
+    waveColors: [
+      'rgba(255, 55, 95, 0.36)',
+      'rgba(191, 90, 242, 0.28)',
+      'rgba(255, 138, 76, 0.24)',
     ],
     glassTint: 'rgba(255, 55, 95, 0.16)',
     glassFallbackTint: 'rgba(255, 55, 95, 0.14)',
@@ -86,6 +97,11 @@ export const ACCENT_THEMES: Record<AccentThemeId, AccentTheme> = {
       'rgba(48, 209, 88, 0.07)',
       'rgba(0, 0, 0, 0)',
     ],
+    waveColors: [
+      'rgba(48, 209, 88, 0.32)',
+      'rgba(0, 212, 180, 0.28)',
+      'rgba(10, 132, 255, 0.22)',
+    ],
     glassTint: 'rgba(48, 209, 88, 0.15)',
     glassFallbackTint: 'rgba(48, 209, 88, 0.12)',
     glassRim: 'rgba(48, 209, 88, 0.34)',
@@ -106,6 +122,11 @@ export const ACCENT_THEMES: Record<AccentThemeId, AccentTheme> = {
       'rgba(191, 90, 242, 0.30)',
       'rgba(191, 90, 242, 0.08)',
       'rgba(0, 0, 0, 0)',
+    ],
+    waveColors: [
+      'rgba(191, 90, 242, 0.36)',
+      'rgba(94, 92, 230, 0.30)',
+      'rgba(255, 55, 155, 0.24)',
     ],
     glassTint: 'rgba(191, 90, 242, 0.16)',
     glassFallbackTint: 'rgba(191, 90, 242, 0.14)',
@@ -128,6 +149,11 @@ export const ACCENT_THEMES: Record<AccentThemeId, AccentTheme> = {
       'rgba(255, 159, 10, 0.08)',
       'rgba(0, 0, 0, 0)',
     ],
+    waveColors: [
+      'rgba(255, 159, 10, 0.34)',
+      'rgba(255, 92, 58, 0.26)',
+      'rgba(255, 214, 10, 0.22)',
+    ],
     glassTint: 'rgba(255, 159, 10, 0.15)',
     glassFallbackTint: 'rgba(255, 159, 10, 0.13)',
     glassRim: 'rgba(255, 159, 10, 0.35)',
@@ -148,6 +174,11 @@ export const ACCENT_THEMES: Record<AccentThemeId, AccentTheme> = {
       'rgba(90, 200, 250, 0.28)',
       'rgba(90, 200, 250, 0.08)',
       'rgba(0, 0, 0, 0)',
+    ],
+    waveColors: [
+      'rgba(90, 200, 250, 0.34)',
+      'rgba(10, 132, 255, 0.28)',
+      'rgba(64, 224, 208, 0.24)',
     ],
     glassTint: 'rgba(90, 200, 250, 0.15)',
     glassFallbackTint: 'rgba(90, 200, 250, 0.12)',
@@ -170,6 +201,11 @@ export const ACCENT_THEMES: Record<AccentThemeId, AccentTheme> = {
       'rgba(229, 229, 234, 0.05)',
       'rgba(0, 0, 0, 0)',
     ],
+    waveColors: [
+      'rgba(229, 229, 234, 0.20)',
+      'rgba(142, 162, 196, 0.16)',
+      'rgba(255, 255, 255, 0.12)',
+    ],
     glassTint: 'rgba(229, 229, 234, 0.10)',
     glassFallbackTint: 'rgba(229, 229, 234, 0.08)',
     glassRim: 'rgba(229, 229, 234, 0.26)',
@@ -190,6 +226,11 @@ export const ACCENT_THEMES: Record<AccentThemeId, AccentTheme> = {
       'rgba(57, 255, 20, 0.26)',
       'rgba(57, 255, 20, 0.07)',
       'rgba(0, 0, 0, 0)',
+    ],
+    waveColors: [
+      'rgba(57, 255, 20, 0.32)',
+      'rgba(0, 230, 160, 0.26)',
+      'rgba(10, 190, 255, 0.20)',
     ],
     glassTint: 'rgba(57, 255, 20, 0.14)',
     glassFallbackTint: 'rgba(57, 255, 20, 0.12)',

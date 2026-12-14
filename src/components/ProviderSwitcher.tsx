@@ -149,10 +149,10 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     height: 36,
-    maxWidth: 132,
-    paddingHorizontal: spacing.sm + 2,
+    maxWidth: 196,
+    paddingHorizontal: spacing.md,
   },
   pillPressed: {
     opacity: 0.78,

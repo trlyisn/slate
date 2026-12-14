@@ -28,6 +28,12 @@ export interface CalculatorState {
   waitingForOperand: boolean;
 }
 
+export interface CalculatorResult {
+  state: CalculatorState;
+  triggeredSecretExit: boolean;
+  triggeredKittenToggle: boolean;
+}
+
 export const initialCalculatorState: CalculatorState = {
   display: '0',
   accumulator: null,
@@ -55,118 +61,103 @@ function applyOperator(left: number, op: CalculatorOperator, right: number): num
   }
 }
 
+function result(
+  state: CalculatorState,
+  triggeredSecretExit = false,
+  triggeredKittenToggle = false,
+): CalculatorResult {
+  return { state, triggeredSecretExit, triggeredKittenToggle };
+}
+
 export function pressCalculatorKey(
   state: CalculatorState,
   key: CalculatorKey,
-): { state: CalculatorState; triggeredSecretExit: boolean } {
+): CalculatorResult {
   if (key === 'AC') {
-    return { state: { ...initialCalculatorState }, triggeredSecretExit: false };
+    return result({ ...initialCalculatorState });
   }
 
   if (key === '+/-') {
     if (state.display === '0' || state.display === 'Error') {
-      return { state, triggeredSecretExit: false };
+      return result(state);
     }
     const next = state.display.startsWith('-')
       ? state.display.slice(1)
       : `-${state.display}`;
-    return { state: { ...state, display: next }, triggeredSecretExit: false };
+    return result({ ...state, display: next });
   }
 
   if (key === '%') {
     const val = Number(state.display);
-    if (!Number.isFinite(val)) return { state, triggeredSecretExit: false };
-    return {
-      state: { ...state, display: formatResult(val / 100) },
-      triggeredSecretExit: false,
-    };
+    if (!Number.isFinite(val)) return result(state);
+    return result({ ...state, display: formatResult(val / 100) });
   }
 
   if (key === '.') {
     if (state.waitingForOperand || state.display === 'Error') {
-      return {
-        state: { ...state, display: '0.', waitingForOperand: false },
-        triggeredSecretExit: false,
-      };
+      return result({ ...state, display: '0.', waitingForOperand: false });
     }
     if (state.display.includes('.')) {
-      return { state, triggeredSecretExit: false };
+      return result(state);
     }
-    return {
-      state: { ...state, display: `${state.display}.` },
-      triggeredSecretExit: false,
-    };
+    return result({ ...state, display: `${state.display}.` });
   }
 
   if (/^\d$/.test(key)) {
     if (state.waitingForOperand || state.display === '0' || state.display === 'Error') {
-      return {
-        state: { ...state, display: key, waitingForOperand: false },
-        triggeredSecretExit: false,
-      };
+      return result({ ...state, display: key, waitingForOperand: false });
     }
     if (state.display.replace('-', '').length >= 10) {
-      return { state, triggeredSecretExit: false };
+      return result(state);
     }
-    return {
-      state: { ...state, display: `${state.display}${key}` },
-      triggeredSecretExit: false,
-    };
+    return result({ ...state, display: `${state.display}${key}` });
   }
 
   if (key === '=') {
     if (!state.pendingOp && state.display === '1337') {
-      return { state: { ...initialCalculatorState }, triggeredSecretExit: true };
+      return result({ ...initialCalculatorState }, true, false);
+    }
+    // Secret phone-keypad codes: 738 = PET, 228 = CAT
+    if (!state.pendingOp && (state.display === '738' || state.display === '228')) {
+      return result({ ...initialCalculatorState }, true, true);
     }
     if (state.pendingOp && state.accumulator !== null) {
       const right = Number(state.display);
       const nextDisplay = formatResult(applyOperator(state.accumulator, state.pendingOp, right));
-      return {
-        state: {
-          display: nextDisplay,
-          accumulator: null,
-          pendingOp: null,
-          waitingForOperand: true,
-        },
-        triggeredSecretExit: false,
-      };
+      return result({
+        display: nextDisplay,
+        accumulator: null,
+        pendingOp: null,
+        waitingForOperand: true,
+      });
     }
-    return { state, triggeredSecretExit: false };
+    return result(state);
   }
 
   // Binary operator
   if (key !== '+' && key !== '-' && key !== '*' && key !== '/') {
-    return { state, triggeredSecretExit: false };
+    return result(state);
   }
   const currentVal = Number(state.display);
   if (state.accumulator === null) {
-    return {
-      state: {
-        ...state,
-        accumulator: Number.isFinite(currentVal) ? currentVal : 0,
-        pendingOp: key,
-        waitingForOperand: true,
-      },
-      triggeredSecretExit: false,
-    };
+    return result({
+      ...state,
+      accumulator: Number.isFinite(currentVal) ? currentVal : 0,
+      pendingOp: key,
+      waitingForOperand: true,
+    });
   }
 
   if (state.waitingForOperand) {
-    return {
-      state: { ...state, pendingOp: key },
-      triggeredSecretExit: false,
-    };
+    return result({ ...state, pendingOp: key });
   }
 
   const op = state.pendingOp ?? key;
   const computed = applyOperator(state.accumulator, op, currentVal);
-  return {
-    state: {
-      display: formatResult(computed),
-      accumulator: Number.isFinite(computed) ? computed : null,
-      pendingOp: key,
-      waitingForOperand: true,
-    },
-    triggeredSecretExit: false,
-  };
+  return result({
+    display: formatResult(computed),
+    accumulator: Number.isFinite(computed) ? computed : null,
+    pendingOp: key,
+    waitingForOperand: true,
+  });
 }

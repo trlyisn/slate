@@ -465,8 +465,9 @@ export default function SettingsScreen() {
           </View>
         </View>
         <Text style={styles.footerNote}>
-          Playback WebViews always run in non-persistent incognito storage. Tip: tap the Slate
-          title 3× on Feed for instant Boss Mode.
+          Playback WebViews always run in non-persistent incognito storage. Tip: tap Slate 3× on
+          Feed for Calculator — type 1337= to return, or 738= (PET) / 228= (CAT) to toggle
+          Kitten Mode.
         </Text>
 
         {/* Playback & Shield */}

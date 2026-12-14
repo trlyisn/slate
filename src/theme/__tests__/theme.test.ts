@@ -55,6 +55,10 @@ describe('accent themes', () => {
     for (const theme of Object.values(ACCENT_THEMES)) {
       expect(contrastRatio(theme.color, '#000000')).toBeGreaterThanOrEqual(4.5);
       expect(theme.ambientGradient).toHaveLength(3);
+      expect(theme.waveColors).toHaveLength(3);
+      for (const wave of theme.waveColors) {
+        expect(wave.length).toBeGreaterThan(0);
+      }
       expect(theme.surfaceTint).toMatch(/^#[0-9A-Fa-f]{6}$/);
       expect(theme.surfaceElevatedTint).toMatch(/^#[0-9A-Fa-f]{6}$/);
       expect(theme.glassTint.length).toBeGreaterThan(0);

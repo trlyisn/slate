@@ -200,32 +200,16 @@ export const VideoCard = React.memo(function VideoCard({
               <View style={[styles.previewPill, { backgroundColor: accent.color }]}>
                 <Text style={[styles.previewText, { color: accent.onAccent }]}>PREVIEW</Text>
               </View>
-            ) : (
-              <>
-                {item.qualityBadge ? (
-                  <View
-                    style={[
-                      styles.qualityPillSmall,
-                      { borderColor: accent.borderSubtle },
-                    ]}
-                  >
-                    <Text style={styles.qualityTextSmall}>{item.qualityBadge}</Text>
-                  </View>
-                ) : null}
-                {showProviderBadge ? (
-                  <View
-                    style={[
-                      styles.providerPillSmall,
-                      { borderColor: accent.borderSubtle },
-                    ]}
-                  >
-                    <Text style={[styles.providerPillTextSmall, { color: accent.color }]}>
-                      {providerName}
-                    </Text>
-                  </View>
-                ) : null}
-              </>
-            )}
+            ) : item.qualityBadge ? (
+              <View
+                style={[
+                  styles.qualityPillSmall,
+                  { borderColor: accent.borderSubtle },
+                ]}
+              >
+                <Text style={styles.qualityTextSmall}>{item.qualityBadge}</Text>
+              </View>
+            ) : null}
           </View>
           <Pressable
             onPress={handleBookmark}
@@ -246,11 +230,6 @@ export const VideoCard = React.memo(function VideoCard({
               color={bookmarked ? accent.color : colors.textPrimary}
             />
           </Pressable>
-          {watched ? (
-            <View style={styles.watchedPillSmall}>
-              <Ionicons name="checkmark-circle" size={11} color={colors.success} />
-            </View>
-          ) : null}
           <View style={styles.durationPill}>
             <Text style={styles.durationText}>{item.durationFormatted}</Text>
           </View>
@@ -270,10 +249,25 @@ export const VideoCard = React.memo(function VideoCard({
             {displayTitle}
           </Text>
           <View style={styles.metaRowCompact}>
-            {item.rating !== undefined ? (
+            {watched ? (
+              <Ionicons name="checkmark-circle" size={11} color={colors.success} />
+            ) : null}
+            {showProviderBadge ? (
+              <Text
+                style={[styles.metaProviderSmall, { color: accent.color }]}
+                numberOfLines={1}
+              >
+                {providerName}
+              </Text>
+            ) : null}
+            {!showProviderBadge && item.rating !== undefined ? (
               <Text style={styles.metaTextSmall}>{item.rating}%</Text>
             ) : null}
-            {viewsText ? <Text style={styles.metaTextSmall}>{viewsText} views</Text> : null}
+            {viewsText ? (
+              <Text style={styles.metaTextSmall} numberOfLines={1}>
+                {viewsText} views
+              </Text>
+            ) : null}
           </View>
         </View>
       </Pressable>
@@ -620,7 +614,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: radii.md,
     overflow: 'hidden',
-    marginBottom: spacing.md,
+    marginBottom: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
   gridThumbWrap: {
@@ -634,14 +628,15 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    backgroundColor: 'rgba(0, 0, 0, 0.52)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255, 255, 255, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   gridBody: {
-    padding: spacing.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
   },
   gridTitle: {
     color: colors.textPrimary,
@@ -653,11 +648,18 @@ const styles = StyleSheet.create({
   metaRowCompact: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: 5,
+    flexWrap: 'nowrap',
+  },
+  metaProviderSmall: {
+    ...typography.caption2,
+    fontWeight: '700',
+    flexShrink: 1,
   },
   metaTextSmall: {
     color: colors.textSecondary,
     ...typography.caption2,
     ...tabularNums,
+    flexShrink: 0,
   },
 });

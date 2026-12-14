@@ -40,8 +40,9 @@ export function FloatingGlassTabBar({
     <View style={styles.root} pointerEvents="box-none">
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.82)']}
-        style={[styles.bottomFade, { height: insets.bottom + 88 }]}
+        colors={['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.62)', 'rgba(0, 0, 0, 0.94)']}
+        locations={[0, 0.48, 1]}
+        style={[styles.bottomFade, { height: insets.bottom + 116 }]}
       />
 
       <View
@@ -100,9 +101,10 @@ export function FloatingGlassTabBar({
                 style={({ pressed }) => [
                   styles.tabItem,
                   isFocused && {
-                    backgroundColor: accent.tintStrong,
+                    backgroundColor: accent.tint,
                     borderColor: accent.borderStrong,
                     borderWidth: StyleSheet.hairlineWidth,
+                    marginVertical: 1,
                   },
                   pressed && !isFocused && styles.tabPressed,
                 ]}

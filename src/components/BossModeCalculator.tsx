@@ -19,6 +19,7 @@ import { tabularNums } from '@/theme/tokens';
 interface BossModeCalculatorProps {
   visible: boolean;
   onExit: () => void;
+  onToggleKittenMode?: () => void;
 }
 
 const ROWS: { key: CalculatorKey; label: string; kind: 'fn' | 'op' | 'num' | 'zero' }[][] = [
@@ -53,7 +54,11 @@ const ROWS: { key: CalculatorKey; label: string; kind: 'fn' | 'op' | 'num' | 'ze
   ],
 ];
 
-export function BossModeCalculator({ visible, onExit }: BossModeCalculatorProps) {
+export function BossModeCalculator({
+  visible,
+  onExit,
+  onToggleKittenMode,
+}: BossModeCalculatorProps) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
@@ -87,8 +92,14 @@ export function BossModeCalculator({ visible, onExit }: BossModeCalculatorProps)
 
   const handlePress = (key: CalculatorKey) => {
     Haptics.selectionAsync().catch(() => {});
-    const { state, triggeredSecretExit } = pressCalculatorKey(calc, key);
+    const { state, triggeredSecretExit, triggeredKittenToggle } = pressCalculatorKey(
+      calc,
+      key,
+    );
     setCalc(state);
+    if (triggeredKittenToggle) {
+      onToggleKittenMode?.();
+    }
     if (triggeredSecretExit) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onExit();

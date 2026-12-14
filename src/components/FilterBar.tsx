@@ -24,6 +24,7 @@ interface FilterBarProps {
   tags?: string[];
   activeTag?: string | null;
   onTagChange?: (tag: string | null) => void;
+  leading?: React.ReactNode;
 }
 
 export function FilterBar({
@@ -35,6 +36,7 @@ export function FilterBar({
   tags = [],
   activeTag = null,
   onTagChange,
+  leading,
 }: FilterBarProps) {
   const accent = useAccent();
   const kittenMode = useSettingsStore((s) => s.kittenMode);
@@ -46,6 +48,12 @@ export function FilterBar({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
       >
+        {leading ? (
+          <>
+            {leading}
+            <View style={[styles.divider, { backgroundColor: accent.borderSubtle }]} />
+          </>
+        ) : null}
         {supportedSorts.map((option) => {
           const active = option === sort;
           return (

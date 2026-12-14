@@ -27,6 +27,7 @@ export default function RootLayout() {
   const decoyPinEnabled = useSettingsStore((s) => s.decoyPinEnabled);
   const privacyShieldEnabled = useSettingsStore((s) => s.privacyShieldEnabled);
   const contentBlockerEnabled = useSettingsStore((s) => s.contentBlockerEnabled);
+  const toggleKittenMode = useSettingsStore((s) => s.toggleKittenMode);
 
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
@@ -181,7 +182,11 @@ export default function RootLayout() {
             onDecoyUnlock={handleDecoyUnlock}
             onBiometricStateChange={handleBiometricActiveChange}
           />
-          <BossModeCalculator visible={bossModeActive} onExit={exitBossMode} />
+          <BossModeCalculator
+            visible={bossModeActive}
+            onExit={exitBossMode}
+            onToggleKittenMode={toggleKittenMode}
+          />
         </View>
       </SafeAreaProvider>
     </GestureHandlerRootView>

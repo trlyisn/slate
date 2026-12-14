@@ -532,7 +532,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    paddingTop: spacing.sm + 2,
+    paddingBottom: spacing.sm,
   },
   title: {
     color: colors.textPrimary,
@@ -563,7 +564,8 @@ const styles = StyleSheet.create({
   },
   segmentWrap: {
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.md,
   },
   segmentedControl: {
     flexDirection: 'row',
@@ -632,10 +634,10 @@ const styles = StyleSheet.create({
   collectionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.sm,
+    padding: 10,
     borderRadius: radii.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: spacing.md,
+    marginBottom: 12,
   },
   collectionThumb: {
     width: 78,
@@ -692,8 +694,8 @@ const styles = StyleSheet.create({
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.md,
-    padding: spacing.sm,
+    marginBottom: 12,
+    padding: 10,
     borderRadius: radii.lg,
     borderWidth: StyleSheet.hairlineWidth,
   },
