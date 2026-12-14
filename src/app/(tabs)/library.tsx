@@ -19,6 +19,11 @@ import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { CollectionSheet } from '@/components/CollectionSheet';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { VideoCard } from '@/components/VideoCard';
+import {
+  getDisplayCollectionName,
+  getDisplayThumbnailSource,
+  getDisplayTitle,
+} from '@/services/privacy/kittenMode';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { type MediaCollection, useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
@@ -35,7 +40,6 @@ import {
 } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 import { formatRelativeTime } from '@/utils/format';
-import { getThumbnailImageSource } from '@/utils/imageSource';
 
 type Segment = 'saved' | 'collections' | 'history';
 
@@ -71,6 +75,7 @@ export default function LibraryScreen() {
     modalState.session === lockSessionId;
 
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
   const layoutMode = useSettingsStore((s) => s.layoutMode);
   const bookmarks = useLibraryStore((s) => s.bookmarks);
   const history = useLibraryStore((s) => s.history);
@@ -254,6 +259,20 @@ export default function LibraryScreen() {
             const firstKey = col.itemIds[0];
             const coverItem = firstKey ? itemsByKey[firstKey] : undefined;
             const cover = coverItem?.thumbnailUrl;
+            const coverSource =
+              kittenMode || (cover && coverItem)
+                ? getDisplayThumbnailSource(
+                    cover ?? '',
+                    coverItem?.providerId,
+                    firstKey ?? col.id,
+                    kittenMode,
+                  )
+                : null;
+            const displayColName = getDisplayCollectionName(
+              col.name,
+              col.id,
+              kittenMode,
+            );
             return (
               <Pressable
                 style={({ pressed }) => [
@@ -277,9 +296,9 @@ export default function LibraryScreen() {
                     { backgroundColor: accent.surfaceElevatedTint },
                   ]}
                 >
-                  {cover && coverItem ? (
+                  {coverSource !== null ? (
                     <Image
-                      source={getThumbnailImageSource(cover, coverItem.providerId)}
+                      source={coverSource}
                       style={styles.thumbImg}
                       contentFit="cover"
                     />
@@ -289,7 +308,7 @@ export default function LibraryScreen() {
                 </View>
                 <View style={styles.collectionMeta}>
                   <Text style={styles.collectionName} numberOfLines={1}>
-                    {col.name}
+                    {displayColName}
                   </Text>
                   <Text style={styles.collectionCount}>
                     {col.itemIds.length} {col.itemIds.length === 1 ? 'video' : 'videos'}
@@ -299,14 +318,14 @@ export default function LibraryScreen() {
                   <Pressable
                     onPress={() => openRenameModal(col)}
                     style={styles.iconBtn}
-                    accessibilityLabel={`Rename ${col.name}`}
+                    accessibilityLabel={`Rename ${displayColName}`}
                   >
                     <Ionicons name="pencil-outline" size={18} color={accent.color} />
                   </Pressable>
                   <Pressable
                     onPress={() => confirmDeleteCollection(col)}
                     style={styles.iconBtn}
-                    accessibilityLabel={`Delete ${col.name}`}
+                    accessibilityLabel={`Delete ${displayColName}`}
                   >
                     <Ionicons name="trash-outline" size={18} color={colors.destructive} />
                   </Pressable>
@@ -356,69 +375,70 @@ export default function LibraryScreen() {
               </View>
             ) : undefined
           }
-          renderItem={({ item: entry }) => (
-            <Pressable
-              style={({ pressed }) => [
-                styles.historyRow,
-                {
-                  backgroundColor: accent.surfaceTint,
-                  borderColor: accent.borderSubtle,
-                },
-                pressed && styles.pressed,
-              ]}
-              onPress={() => openPlayer(entry.item)}
-            >
-              <View
-                style={[
-                  styles.historyThumb,
-                  { backgroundColor: accent.surfaceElevatedTint },
-                ]}
-              >
-                {entry.item.thumbnailUrl ? (
-                  <Image
-                    source={getThumbnailImageSource(
-                      entry.item.thumbnailUrl,
-                      entry.item.providerId,
-                    )}
-                    style={styles.thumbImg}
-                    contentFit="cover"
-                  />
-                ) : (
-                  <Ionicons name="film-outline" size={20} color={colors.textTertiary} />
-                )}
-                <View style={styles.durationSmall}>
-                  <Text style={styles.durationSmallText}>
-                    {entry.item.durationFormatted}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.historyMeta}>
-                <Text style={styles.historyTitle} numberOfLines={2}>
-                  {entry.item.title}
-                </Text>
-                <Text style={styles.historySub}>{formatRelativeTime(entry.watchedAt)}</Text>
-              </View>
+          renderItem={({ item: entry }) => {
+            const mediaKey = getMediaKey(entry.item.providerId, entry.item.id);
+            const thumbSource =
+              kittenMode || entry.item.thumbnailUrl
+                ? getDisplayThumbnailSource(
+                    entry.item.thumbnailUrl,
+                    entry.item.providerId,
+                    mediaKey,
+                    kittenMode,
+                  )
+                : null;
+            return (
               <Pressable
-                onPress={() => toggleBookmark(entry.item)}
-                style={styles.iconBtn}
-                accessibilityLabel="Toggle bookmark"
+                style={({ pressed }) => [
+                  styles.historyRow,
+                  {
+                    backgroundColor: accent.surfaceTint,
+                    borderColor: accent.borderSubtle,
+                  },
+                  pressed && styles.pressed,
+                ]}
+                onPress={() => openPlayer(entry.item)}
               >
-                <Ionicons
-                  name={
-                    bookmarkSet.has(getMediaKey(entry.item.providerId, entry.item.id))
-                      ? 'bookmark'
-                      : 'bookmark-outline'
-                  }
-                  size={19}
-                  color={
-                    bookmarkSet.has(getMediaKey(entry.item.providerId, entry.item.id))
-                      ? accent.color
-                      : colors.textSecondary
-                  }
-                />
+                <View
+                  style={[
+                    styles.historyThumb,
+                    { backgroundColor: accent.surfaceElevatedTint },
+                  ]}
+                >
+                  {thumbSource !== null ? (
+                    <Image
+                      source={thumbSource}
+                      style={styles.thumbImg}
+                      contentFit="cover"
+                    />
+                  ) : (
+                    <Ionicons name="film-outline" size={20} color={colors.textTertiary} />
+                  )}
+                  <View style={styles.durationSmall}>
+                    <Text style={styles.durationSmallText}>
+                      {entry.item.durationFormatted}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.historyMeta}>
+                  <Text style={styles.historyTitle} numberOfLines={2}>
+                    {getDisplayTitle(entry.item.title, mediaKey, kittenMode)}
+                  </Text>
+                  <Text style={styles.historySub}>{formatRelativeTime(entry.watchedAt)}</Text>
+                </View>
+                <Pressable
+                  onPress={() => toggleBookmark(entry.item)}
+                  style={styles.iconBtn}
+                  accessibilityLabel="Toggle bookmark"
+                >
+                  <Ionicons
+                    name={bookmarkSet.has(mediaKey) ? 'bookmark' : 'bookmark-outline'}
+                    size={19}
+                    color={bookmarkSet.has(mediaKey) ? accent.color : colors.textSecondary}
+                  />
+                </Pressable>
               </Pressable>
-            </Pressable>
-          )}
+            );
+          }}
           ListEmptyComponent={
             <View style={styles.empty}>
               <View style={[styles.emptyIconCircle, { backgroundColor: accent.tint, borderColor: accent.borderSubtle }]}>

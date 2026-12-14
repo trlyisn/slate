@@ -17,10 +17,17 @@ import { Image } from 'expo-image';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
+import {
+  getDisplayCollectionName,
+  getDisplayProviderName,
+  getDisplayThumbnailSource,
+  getDisplayTitle,
+} from '@/services/privacy/kittenMode';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import {
   colors,
   MIN_TOUCH_TARGET,
@@ -30,11 +37,11 @@ import {
   typography,
 } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
-import { getThumbnailImageSource } from '@/utils/imageSource';
 
 export default function CollectionDetailScreen() {
   const insets = useSafeAreaInsets();
   const accent = useAccent();
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
@@ -108,12 +115,18 @@ export default function CollectionDetailScreen() {
     );
   }
 
+  const displayCollectionName = getDisplayCollectionName(
+    collection.name,
+    collection.id,
+    kittenMode,
+  );
+
   return (
     <View style={styles.container}>
       <AmbientBackdrop height={220} />
       <Stack.Screen
         options={{
-          title: collection.name,
+          title: displayCollectionName,
           headerStyle: { backgroundColor: colors.bg },
           headerTintColor: accent.color,
           headerTitleStyle: { color: colors.textPrimary, fontWeight: '600' },
@@ -148,62 +161,74 @@ export default function CollectionDetailScreen() {
           styles.listContent,
           { paddingBottom: insets.bottom + spacing.xxl },
         ]}
-        renderItem={({ item: entry }) => (
-          <Pressable
-            style={({ pressed }) => [
-              styles.row,
-              {
-                backgroundColor: accent.surfaceTint,
-                borderColor: accent.borderSubtle,
-              },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => handleOpen(entry.item)}
-          >
-            <View
-              style={[
-                styles.thumb,
-                { backgroundColor: accent.surfaceElevatedTint },
-              ]}
-            >
-              {entry.item.thumbnailUrl ? (
-                <Image
-                  source={getThumbnailImageSource(
-                    entry.item.thumbnailUrl,
-                    entry.item.providerId,
-                  )}
-                  style={styles.thumbImg}
-                  contentFit="cover"
-                />
-              ) : (
-                <Ionicons name="film-outline" size={20} color={colors.textTertiary} />
-              )}
-              <View style={styles.durationBadge}>
-                <Text style={styles.durationText}>{entry.item.durationFormatted}</Text>
-              </View>
-            </View>
-            <View style={styles.meta}>
-              <Text style={styles.title} numberOfLines={2}>
-                {entry.item.title}
-              </Text>
-              <Text style={[styles.sub, { color: accent.color }]}>
-                {entry.item.providerId}
-              </Text>
-            </View>
-            <Pressable
-              onPress={() =>
-                removeItemFromCollection(
-                  collection.id,
-                  getMediaKey(entry.item.providerId, entry.item.id),
+        renderItem={({ item: entry }) => {
+          const thumbSource =
+            kittenMode || entry.item.thumbnailUrl
+              ? getDisplayThumbnailSource(
+                  entry.item.thumbnailUrl,
+                  entry.item.providerId,
+                  entry.key,
+                  kittenMode,
                 )
-              }
-              style={styles.removeBtn}
-              accessibilityLabel="Remove from collection"
+              : null;
+          return (
+            <Pressable
+              style={({ pressed }) => [
+                styles.row,
+                {
+                  backgroundColor: accent.surfaceTint,
+                  borderColor: accent.borderSubtle,
+                },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => handleOpen(entry.item)}
             >
-              <Ionicons name="remove-circle-outline" size={21} color={colors.destructive} />
+              <View
+                style={[
+                  styles.thumb,
+                  { backgroundColor: accent.surfaceElevatedTint },
+                ]}
+              >
+                {thumbSource !== null ? (
+                  <Image
+                    source={thumbSource}
+                    style={styles.thumbImg}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <Ionicons name="film-outline" size={20} color={colors.textTertiary} />
+                )}
+                <View style={styles.durationBadge}>
+                  <Text style={styles.durationText}>{entry.item.durationFormatted}</Text>
+                </View>
+              </View>
+              <View style={styles.meta}>
+                <Text style={styles.title} numberOfLines={2}>
+                  {getDisplayTitle(entry.item.title, entry.key, kittenMode)}
+                </Text>
+                <Text style={[styles.sub, { color: accent.color }]}>
+                  {getDisplayProviderName(
+                    entry.item.providerId,
+                    entry.item.providerId,
+                    kittenMode,
+                  )}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() =>
+                  removeItemFromCollection(
+                    collection.id,
+                    getMediaKey(entry.item.providerId, entry.item.id),
+                  )
+                }
+                style={styles.removeBtn}
+                accessibilityLabel="Remove from collection"
+              >
+                <Ionicons name="remove-circle-outline" size={21} color={colors.destructive} />
+              </Pressable>
             </Pressable>
-          </Pressable>
-        )}
+          );
+        }}
         ListEmptyComponent={
           <View style={styles.empty}>
             <View

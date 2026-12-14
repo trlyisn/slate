@@ -24,9 +24,13 @@ import { MatrixRainOverlay } from '@/components/MatrixRainOverlay';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
 import { VideoCard } from '@/components/VideoCard';
 import { detectSearchEasterEgg } from '@/services/easterEggs/searchTricks';
+import {
+  getDisplayContentPreferenceLabel,
+  getDisplayProviderName,
+  getDisplayTag,
+} from '@/services/privacy/kittenMode';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
 import {
-  getContentPreferenceLabel,
   getMediaKey,
   type MediaItem,
   type SortOption,
@@ -53,6 +57,7 @@ export default function SearchScreen() {
   const layoutMode = useSettingsStore((s) => s.layoutMode);
   const toggleLayoutMode = useSettingsStore((s) => s.toggleLayoutMode);
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
   const contentPreference = useSettingsStore((s) => s.contentPreference);
   const setContentPreference = useSettingsStore((s) => s.setContentPreference);
@@ -86,6 +91,7 @@ export default function SearchScreen() {
   const [inputText, setInputText] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [submittedQuery, setSubmittedQuery] = useState('');
+  const [submittedDisplayQuery, setSubmittedDisplayQuery] = useState('');
   const [sort, setSort] = useState<SortOption>('popular');
   const effectiveSort = provider.supportedSorts.includes(sort) ? sort : 'popular';
   const [hdState, setHdState] = useState<{ base: boolean; value: boolean }>({
@@ -255,12 +261,14 @@ export default function SearchScreen() {
     };
   }, [submittedQuery, provider, effectiveSort, hdOnly, contentPreference, searchKey]);
 
-  const handleSubmit = (raw?: string) => {
+  const handleSubmit = (raw?: string, displayOverride?: string) => {
     const query = (raw ?? inputText).trim();
     if (!query) return;
+    const displayLabel = (displayOverride ?? query).trim();
     Keyboard.dismiss();
     triggerEgg(query);
-    setInputText(query);
+    setInputText(displayLabel);
+    setSubmittedDisplayQuery(displayLabel);
     addRecentSearch(query, incognitoMode);
     if (query === submittedQuery) {
       runSearch(query, 1, false);
@@ -289,6 +297,7 @@ export default function SearchScreen() {
   const handleClear = () => {
     setInputText('');
     setSubmittedQuery('');
+    setSubmittedDisplayQuery('');
     setItems([]);
     setError(null);
     setLoadedKey('');
@@ -367,7 +376,7 @@ export default function SearchScreen() {
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setSearchFocused(false)}
             onSubmitEditing={() => handleSubmit()}
-            placeholder={`Search ${provider.name}…`}
+            placeholder={`Search ${getDisplayProviderName(provider.id, provider.name, kittenMode)}…`}
             placeholderTextColor={colors.textTertiary}
             returnKeyType="search"
             autoCapitalize="none"
@@ -392,7 +401,7 @@ export default function SearchScreen() {
           <View style={styles.contentFilterLeft}>
             <Ionicons name="funnel" size={13} color={accent.color} />
             <Text style={[styles.contentFilterText, { color: accent.color }]}>
-              Filter: {getContentPreferenceLabel(contentPreference)}
+              Filter: {getDisplayContentPreferenceLabel(contentPreference, kittenMode)}
             </Text>
           </View>
           <Pressable
@@ -403,7 +412,7 @@ export default function SearchScreen() {
             }}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Reset content filter to Straight"
+            accessibilityLabel={`Reset content filter to ${getDisplayContentPreferenceLabel('standard', kittenMode)}`}
           >
             <Text style={styles.contentFilterReset}>Reset</Text>
           </Pressable>
@@ -426,7 +435,22 @@ export default function SearchScreen() {
           ]}
           keyboardShouldPersistTaps="handled"
         >
-          {incognitoMode ? (
+          {kittenMode ? (
+            <View
+              style={[
+                styles.kittenCard,
+                {
+                  backgroundColor: accent.tint,
+                  borderColor: accent.borderSubtle,
+                },
+              ]}
+            >
+              <Ionicons name="paw" size={16} color={accent.color} />
+              <Text style={[styles.kittenCardText, { color: accent.color }]}>
+                Kitten Mode is on — recent searches are hidden.
+              </Text>
+            </View>
+          ) : incognitoMode ? (
             <View style={styles.incognitoCard}>
               <Ionicons name="eye-off" size={16} color={colors.incognito} />
               <Text style={styles.incognitoCardText}>
@@ -484,25 +508,28 @@ export default function SearchScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Popular Tags</Text>
             <View style={styles.tagsGrid}>
-              {provider.popularTags.map((tag) => (
-                <Pressable
-                  key={tag}
-                  style={({ pressed }) => [
-                    styles.tagPill,
-                    {
-                      backgroundColor: accent.surfaceElevatedTint,
-                      borderColor: accent.borderSubtle,
-                    },
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={() => handleSubmit(tag)}
-                >
-                  <Text style={styles.tagText}>
-                    <Text style={{ color: accent.color }}>#</Text>
-                    {tag}
-                  </Text>
-                </Pressable>
-              ))}
+              {provider.popularTags.map((tag) => {
+                const displayTag = getDisplayTag(tag, kittenMode);
+                return (
+                  <Pressable
+                    key={tag}
+                    style={({ pressed }) => [
+                      styles.tagPill,
+                      {
+                        backgroundColor: accent.surfaceElevatedTint,
+                        borderColor: accent.borderSubtle,
+                      },
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => handleSubmit(tag, kittenMode ? displayTag : tag)}
+                  >
+                    <Text style={styles.tagText}>
+                      <Text style={{ color: accent.color }}>#</Text>
+                      {displayTag}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
         </ScrollView>
@@ -524,7 +551,9 @@ export default function SearchScreen() {
       ) : isRefreshingSearch ? (
         <View style={styles.center}>
           <ActivityIndicator size="small" color={accent.color} />
-          <Text style={styles.stateText}>Searching “{submittedQuery}”…</Text>
+          <Text style={styles.stateText}>
+            Searching “{submittedDisplayQuery || submittedQuery}”…
+          </Text>
         </View>
       ) : (
         <FlatList
@@ -564,7 +593,9 @@ export default function SearchScreen() {
           ListEmptyComponent={
             <View style={styles.centerEmpty}>
               <Ionicons name="search-outline" size={34} color={colors.textTertiary} />
-              <Text style={styles.stateText}>No results for “{submittedQuery}”</Text>
+              <Text style={styles.stateText}>
+                No results for “{submittedDisplayQuery || submittedQuery}”
+              </Text>
             </View>
           }
           ListFooterComponent={
@@ -672,6 +703,19 @@ const styles = StyleSheet.create({
     flex: 1,
     color: colors.incognito,
     ...typography.footnote,
+  },
+  kittenCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  kittenCardText: {
+    flex: 1,
+    ...typography.footnote,
+    fontWeight: '500',
   },
   contentFilterBanner: {
     flexDirection: 'row',

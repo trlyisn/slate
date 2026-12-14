@@ -19,9 +19,12 @@ import { FilterBar } from '@/components/FilterBar';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
 import { VideoCard } from '@/components/VideoCard';
+import {
+  getDisplayContentPreferenceLabel,
+  getDisplayProviderName,
+} from '@/services/privacy/kittenMode';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
 import {
-  getContentPreferenceLabel,
   getMediaKey,
   type MediaItem,
   type SortOption,
@@ -49,6 +52,8 @@ export default function FeedScreen() {
   const toggleLayoutMode = useSettingsStore((s) => s.toggleLayoutMode);
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const toggleIncognitoMode = useSettingsStore((s) => s.toggleIncognitoMode);
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
+  const toggleKittenMode = useSettingsStore((s) => s.toggleKittenMode);
   const lockEnabled = useSettingsStore((s) => s.lockEnabled);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
   const contentPreference = useSettingsStore((s) => s.contentPreference);
@@ -280,6 +285,7 @@ export default function FeedScreen() {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                 lockNow();
               }}
+              hitSlop={4}
               style={({ pressed }) => pressed && styles.pressed}
               accessibilityRole="button"
               accessibilityLabel="Lock app now"
@@ -291,15 +297,41 @@ export default function FeedScreen() {
                 borderColor={accent.borderSubtle}
                 style={styles.headerBtn}
               >
-                <Ionicons name="lock-closed-outline" size={19} color={accent.color} />
+                <Ionicons name="lock-closed-outline" size={18} color={accent.color} />
               </LiquidGlassSurface>
             </Pressable>
           ) : null}
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              toggleKittenMode();
+            }}
+            hitSlop={4}
+            style={({ pressed }) => pressed && styles.pressed}
+            accessibilityRole="button"
+            accessibilityLabel={kittenMode ? 'Disable Kitten Mode' : 'Enable Kitten Mode'}
+          >
+            <LiquidGlassSurface
+              variant="regular"
+              interactive
+              borderRadius={radii.pill}
+              tintColor={kittenMode ? accent.tintStrong : undefined}
+              borderColor={kittenMode ? accent.borderStrong : undefined}
+              style={styles.headerBtn}
+            >
+              <Ionicons
+                name={kittenMode ? 'paw' : 'paw-outline'}
+                size={18}
+                color={kittenMode ? accent.color : colors.textPrimary}
+              />
+            </LiquidGlassSurface>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
               toggleIncognitoMode();
             }}
+            hitSlop={4}
             style={({ pressed }) => pressed && styles.pressed}
             accessibilityRole="button"
             accessibilityLabel={incognitoMode ? 'Disable incognito mode' : 'Enable incognito mode'}
@@ -314,7 +346,7 @@ export default function FeedScreen() {
             >
               <Ionicons
                 name={incognitoMode ? 'eye-off' : 'eye-off-outline'}
-                size={20}
+                size={18}
                 color={incognitoMode ? colors.incognito : colors.textPrimary}
               />
             </LiquidGlassSurface>
@@ -324,6 +356,7 @@ export default function FeedScreen() {
               Haptics.selectionAsync().catch(() => {});
               toggleLayoutMode();
             }}
+            hitSlop={4}
             style={({ pressed }) => pressed && styles.pressed}
             accessibilityRole="button"
             accessibilityLabel={
@@ -338,7 +371,7 @@ export default function FeedScreen() {
             >
               <Ionicons
                 name={layoutMode === 'single' ? 'grid-outline' : 'albums-outline'}
-                size={20}
+                size={18}
                 color={colors.textPrimary}
               />
             </LiquidGlassSurface>
@@ -363,7 +396,7 @@ export default function FeedScreen() {
           <View style={styles.contentFilterLeft}>
             <Ionicons name="funnel" size={13} color={accent.color} />
             <Text style={[styles.contentFilterText, { color: accent.color }]}>
-              Filter: {getContentPreferenceLabel(contentPreference)}
+              Filter: {getDisplayContentPreferenceLabel(contentPreference, kittenMode)}
             </Text>
           </View>
           <Pressable
@@ -375,7 +408,7 @@ export default function FeedScreen() {
             }}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Reset content filter to Straight"
+            accessibilityLabel={`Reset content filter to ${getDisplayContentPreferenceLabel('standard', kittenMode)}`}
           >
             <Text style={styles.contentFilterReset}>Reset</Text>
           </Pressable>
@@ -401,7 +434,9 @@ export default function FeedScreen() {
       ) : error && items.length === 0 ? (
         <View style={styles.center}>
           <Ionicons name="cloud-offline-outline" size={38} color={accent.color} />
-          <Text style={styles.stateTitle}>Could not reach {provider.name}</Text>
+          <Text style={styles.stateTitle}>
+            Could not reach {getDisplayProviderName(provider.id, provider.name, kittenMode)}
+          </Text>
           <Text style={styles.stateText}>{error}</Text>
           <Pressable
             style={({ pressed }) => [
@@ -498,7 +533,9 @@ const styles = StyleSheet.create({
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
+    flexShrink: 1,
+    paddingRight: spacing.xs,
   },
   brandRow: {
     flexDirection: 'row',
@@ -519,11 +556,12 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: 6,
+    flexShrink: 0,
   },
   headerBtn: {
-    width: MIN_TOUCH_TARGET,
-    height: MIN_TOUCH_TARGET,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -23,6 +23,7 @@ interface SettingsDataState {
   contentBlockerEnabled: boolean;
   hdOnlyDefault: boolean;
   contentPreference: ContentPreference;
+  kittenMode: boolean;
   lifetimeBlockedCount: number;
   accentTheme: AccentThemeId;
   phosphorThemeUnlocked: boolean;
@@ -44,6 +45,8 @@ export interface SettingsStore extends SettingsDataState {
   setContentBlockerEnabled: (enabled: boolean) => void;
   setHdOnlyDefault: (enabled: boolean) => void;
   setContentPreference: (pref: ContentPreference) => void;
+  setKittenMode: (enabled: boolean) => void;
+  toggleKittenMode: () => void;
   incrementBlockedCount: (delta?: number) => void;
   setAccentTheme: (theme: AccentThemeId) => void;
   unlockPhosphorTheme: () => void;
@@ -62,6 +65,7 @@ const initialSettings: SettingsDataState = {
   contentBlockerEnabled: true,
   hdOnlyDefault: true,
   contentPreference: 'standard',
+  kittenMode: false,
   lifetimeBlockedCount: 0,
   accentTheme: 'blue',
   phosphorThemeUnlocked: false,
@@ -108,6 +112,10 @@ export const useSettingsStore = create<SettingsStore>()(
 
       setContentPreference: (contentPreference) => set({ contentPreference }),
 
+      setKittenMode: (kittenMode) => set({ kittenMode }),
+
+      toggleKittenMode: () => set((state) => ({ kittenMode: !state.kittenMode })),
+
       incrementBlockedCount: (delta = 1) =>
         set((state) => ({
           lifetimeBlockedCount: state.lifetimeBlockedCount + Math.max(0, delta),
@@ -139,6 +147,7 @@ export const useSettingsStore = create<SettingsStore>()(
         contentBlockerEnabled: state.contentBlockerEnabled,
         hdOnlyDefault: state.hdOnlyDefault,
         contentPreference: state.contentPreference,
+        kittenMode: state.kittenMode,
         lifetimeBlockedCount: state.lifetimeBlockedCount,
         accentTheme: state.accentTheme,
         phosphorThemeUnlocked: state.phosphorThemeUnlocked,

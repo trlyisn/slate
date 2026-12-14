@@ -18,6 +18,7 @@ import { CollectionSheet } from '@/components/CollectionSheet';
 import { HardenedWebView, type HardenedWebViewRef } from '@/components/HardenedWebView';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { getCrossedMilestone, getShieldRank } from '@/services/easterEggs/shieldRanks';
+import { getDisplayTitle } from '@/services/privacy/kittenMode';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
@@ -48,6 +49,7 @@ export default function PlayerScreen() {
   const toggleBookmark = useLibraryStore((s) => s.toggleBookmark);
   const recordWatch = useLibraryStore((s) => s.recordWatch);
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
   const incrementBlockedCount = useSettingsStore((s) => s.incrementBlockedCount);
 
   const [item, setItem] = useState<MediaItem | null>(cachedItem ?? storedItem ?? null);
@@ -228,7 +230,13 @@ export default function PlayerScreen() {
               </Pressable>
 
               <Text style={styles.hudTitle} numberOfLines={1}>
-                {item?.title ?? 'Player'}
+                {item
+                  ? getDisplayTitle(
+                      item.title,
+                      getMediaKey(item.providerId, item.id),
+                      kittenMode,
+                    )
+                  : 'Player'}
               </Text>
 
               <View

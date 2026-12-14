@@ -14,9 +14,14 @@ import {
 } from 'react-native';
 
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
+import {
+  getDisplayCollectionName,
+  getDisplayTitle,
+} from '@/services/privacy/kittenMode';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import {
   colors,
   MIN_TOUCH_TARGET,
@@ -35,6 +40,7 @@ interface CollectionSheetProps {
 
 export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps) {
   const accent = useAccent();
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
@@ -93,7 +99,7 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
             <View style={styles.headerText}>
               <Text style={styles.title}>Save to Collection</Text>
               <Text style={styles.subtitle} numberOfLines={1}>
-                {item.title}
+                {getDisplayTitle(item.title, mediaKey, kittenMode)}
               </Text>
             </View>
             <Pressable
@@ -170,7 +176,9 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
                         color={included ? accent.color : colors.textSecondary}
                       />
                       <View>
-                        <Text style={styles.rowName}>{col.name}</Text>
+                        <Text style={styles.rowName}>
+                          {getDisplayCollectionName(col.name, col.id, kittenMode)}
+                        </Text>
                         <Text style={styles.rowCount}>
                           {col.itemIds.length} {col.itemIds.length === 1 ? 'item' : 'items'}
                         </Text>

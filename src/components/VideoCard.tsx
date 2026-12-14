@@ -5,8 +5,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getProvider } from '@/services/providers/registry';
-import type { MediaItem } from '@/services/providers/types';
-import type { LayoutMode } from '@/store/useSettingsStore';
+import { getMediaKey, type MediaItem } from '@/services/providers/types';
+import {
+  getDisplayProviderName,
+  getDisplayTitle,
+  getKittenImage,
+  getKittenPreviewFrames,
+} from '@/services/privacy/kittenMode';
+import { type LayoutMode, useSettingsStore } from '@/store/useSettingsStore';
 import {
   colors,
   MIN_TOUCH_TARGET,
@@ -43,14 +49,32 @@ export const VideoCard = React.memo(function VideoCard({
   onOpenCollections,
 }: VideoCardProps) {
   const accent = useAccent();
-  const providerName = getProvider(item.providerId)?.name ?? item.providerId;
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
+  const mediaKey = getMediaKey(item.providerId, item.id);
+  const rawProviderName = getProvider(item.providerId)?.name ?? item.providerId;
+  const providerName = getDisplayProviderName(
+    item.providerId,
+    rawProviderName,
+    kittenMode,
+  );
+  const displayTitle = getDisplayTitle(item.title, mediaKey, kittenMode);
   const viewsText = formatCount(item.views);
 
-  const previewFrames = useMemo(() => {
+  const remotePreviewFrames = useMemo(() => {
+    if (kittenMode) return [];
     const raw = item.previewThumbs ?? [];
     const unique = Array.from(new Set(raw.filter((src) => src.startsWith('https://'))));
     return unique.length > 1 ? unique : [];
-  }, [item.previewThumbs]);
+  }, [item.previewThumbs, kittenMode]);
+
+  const kittenPreviewFrames = useMemo(
+    () => (kittenMode ? getKittenPreviewFrames(mediaKey, 4) : []),
+    [kittenMode, mediaKey],
+  );
+
+  const previewCount = kittenMode
+    ? kittenPreviewFrames.length
+    : remotePreviewFrames.length;
 
   const [previewActive, setPreviewActive] = useState(false);
   const [previewIdx, setPreviewIdx] = useState(0);
@@ -75,14 +99,14 @@ export const VideoCard = React.memo(function VideoCard({
   }, []);
 
   const handleLongPress = () => {
-    if (previewFrames.length <= 1) return;
+    if (previewCount <= 1) return;
     didLongPressRef.current = true;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setPreviewActive(true);
     setPreviewIdx(0);
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
-      setPreviewIdx((prev) => (prev + 1) % previewFrames.length);
+      setPreviewIdx((prev) => (prev + 1) % previewCount);
     }, PREVIEW_INTERVAL_MS);
   };
 
@@ -110,14 +134,23 @@ export const VideoCard = React.memo(function VideoCard({
     onOpenCollections(item);
   };
 
-  const activeThumbUri =
-    previewActive && previewFrames[previewIdx]
-      ? previewFrames[previewIdx]
-      : item.thumbnailUrl;
+  const imageSource = kittenMode
+    ? previewActive && kittenPreviewFrames[previewIdx] !== undefined
+      ? kittenPreviewFrames[previewIdx]
+      : getKittenImage(mediaKey)
+    : (() => {
+        const activeThumbUri =
+          previewActive && remotePreviewFrames[previewIdx]
+            ? remotePreviewFrames[previewIdx]
+            : item.thumbnailUrl;
+        return activeThumbUri
+          ? getThumbnailImageSource(activeThumbUri, item.providerId)
+          : null;
+      })();
 
   const previewProgressPct =
-    previewActive && previewFrames.length > 0
-      ? ((previewIdx + 1) / previewFrames.length) * 100
+    previewActive && previewCount > 0
+      ? ((previewIdx + 1) / previewCount) * 100
       : 0;
 
   if (mode === 'grid') {
@@ -136,7 +169,7 @@ export const VideoCard = React.memo(function VideoCard({
         onPressOut={handlePressOut}
         delayLongPress={260}
         accessibilityRole="button"
-        accessibilityLabel={item.title}
+        accessibilityLabel={displayTitle}
       >
         <View
           style={[
@@ -144,9 +177,9 @@ export const VideoCard = React.memo(function VideoCard({
             { backgroundColor: accent.surfaceElevatedTint },
           ]}
         >
-          {activeThumbUri ? (
+          {imageSource !== null ? (
             <Image
-              source={getThumbnailImageSource(activeThumbUri, item.providerId)}
+              source={imageSource}
               style={styles.thumbImage}
               contentFit="cover"
               transition={previewActive ? 60 : 160}
@@ -234,7 +267,7 @@ export const VideoCard = React.memo(function VideoCard({
         </View>
         <View style={styles.gridBody}>
           <Text style={styles.gridTitle} numberOfLines={2}>
-            {item.title}
+            {displayTitle}
           </Text>
           <View style={styles.metaRowCompact}>
             {item.rating !== undefined ? (
@@ -262,7 +295,7 @@ export const VideoCard = React.memo(function VideoCard({
       onPressOut={handlePressOut}
       delayLongPress={260}
       accessibilityRole="button"
-      accessibilityLabel={item.title}
+      accessibilityLabel={displayTitle}
     >
       <View
         style={[
@@ -270,9 +303,9 @@ export const VideoCard = React.memo(function VideoCard({
           { backgroundColor: accent.surfaceElevatedTint },
         ]}
       >
-        {activeThumbUri ? (
+        {imageSource !== null ? (
           <Image
-            source={getThumbnailImageSource(activeThumbUri, item.providerId)}
+            source={imageSource}
             style={styles.thumbImage}
             contentFit="cover"
             transition={previewActive ? 60 : 180}
@@ -334,7 +367,7 @@ export const VideoCard = React.memo(function VideoCard({
       <View style={styles.singleFooter}>
         <View style={styles.singleTextCol}>
           <Text style={styles.singleTitle} numberOfLines={2}>
-            {item.title}
+            {displayTitle}
           </Text>
           <View style={styles.metaRow}>
             <Text style={[styles.metaProvider, { color: accent.color }]}>{providerName}</Text>

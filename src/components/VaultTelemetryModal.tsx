@@ -5,6 +5,10 @@ import React, { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { computeLibraryTelemetry } from '@/services/easterEggs/telemetry';
+import {
+  getDisplayProviderName,
+  getDisplayTag,
+} from '@/services/privacy/kittenMode';
 import { formatDuration } from '@/services/providers/eporner';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
@@ -39,6 +43,7 @@ export function VaultTelemetryModal({
   const collections = useLibraryStore((s) => s.collections);
   const history = useLibraryStore((s) => s.history);
   const lifetimeBlockedCount = useSettingsStore((s) => s.lifetimeBlockedCount);
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
   const accentTheme = useSettingsStore((s) => s.accentTheme);
   const setAccentTheme = useSettingsStore((s) => s.setAccentTheme);
 
@@ -136,7 +141,12 @@ export function VaultTelemetryModal({
                   {telemetry.providerBreakdown.map((entry) => (
                     <View key={entry.providerId} style={styles.pill}>
                       <Text style={styles.pillText}>
-                        {entry.providerId}: {entry.count}
+                        {getDisplayProviderName(
+                          entry.providerId,
+                          entry.providerId,
+                          kittenMode,
+                        )}
+                        : {entry.count}
                       </Text>
                     </View>
                   ))}
@@ -151,7 +161,7 @@ export function VaultTelemetryModal({
                   {telemetry.topTags.map((entry) => (
                     <View key={entry.tag} style={styles.pill}>
                       <Text style={styles.pillText}>
-                        #{entry.tag} ({entry.count})
+                        #{getDisplayTag(entry.tag, kittenMode)} ({entry.count})
                       </Text>
                     </View>
                   ))}

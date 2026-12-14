@@ -2,7 +2,9 @@ import * as Haptics from 'expo-haptics';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { getDisplayTag } from '@/services/privacy/kittenMode';
 import type { SortOption } from '@/services/providers/types';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
@@ -35,6 +37,7 @@ export function FilterBar({
   onTagChange,
 }: FilterBarProps) {
   const accent = useAccent();
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
 
   return (
     <View style={styles.wrapper}>
@@ -132,7 +135,7 @@ export function FilterBar({
                       selected && { color: accent.color, fontWeight: '600' },
                     ]}
                   >
-                    #{tag}
+                    #{getDisplayTag(tag, kittenMode)}
                   </Text>
                 </Pressable>
               );

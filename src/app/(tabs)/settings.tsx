@@ -20,6 +20,11 @@ import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { PinSetupModal } from '@/components/PinSetupModal';
 import { VaultTelemetryModal } from '@/components/VaultTelemetryModal';
 import { getShieldRank } from '@/services/easterEggs/shieldRanks';
+import {
+  getDisplayContentPreferenceLabel,
+  getDisplayProviderDescription,
+  getDisplayProviderName,
+} from '@/services/privacy/kittenMode';
 import { getConcreteProviders } from '@/services/providers/registry';
 import { CONTENT_PREFERENCE_OPTIONS } from '@/services/providers/types';
 import {
@@ -63,6 +68,7 @@ export default function SettingsScreen() {
   const decoyPinEnabled = useSettingsStore((s) => s.decoyPinEnabled);
   const relockTimeout = useSettingsStore((s) => s.relockTimeout);
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
   const privacyShieldEnabled = useSettingsStore((s) => s.privacyShieldEnabled);
   const contentBlockerEnabled = useSettingsStore((s) => s.contentBlockerEnabled);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
@@ -77,6 +83,7 @@ export default function SettingsScreen() {
   const setDecoyPinEnabled = useSettingsStore((s) => s.setDecoyPinEnabled);
   const setRelockTimeout = useSettingsStore((s) => s.setRelockTimeout);
   const setIncognitoMode = useSettingsStore((s) => s.setIncognitoMode);
+  const setKittenMode = useSettingsStore((s) => s.setKittenMode);
   const setPrivacyShieldEnabled = useSettingsStore((s) => s.setPrivacyShieldEnabled);
   const setContentBlockerEnabled = useSettingsStore((s) => s.setContentBlockerEnabled);
   const setHdOnlyDefault = useSettingsStore((s) => s.setHdOnlyDefault);
@@ -424,6 +431,27 @@ export default function SettingsScreen() {
 
           <View style={styles.row}>
             <View style={styles.rowLeft}>
+              <View style={[styles.iconBadge, { backgroundColor: accent.tint }]}>
+                <Ionicons name="paw" size={16} color={accent.color} />
+              </View>
+              <View style={styles.flexOne}>
+                <Text style={styles.rowLabel}>Kitten Mode</Text>
+                <Text style={styles.rowSub}>
+                  Replace thumbnails, titles & labels with kittens
+                </Text>
+              </View>
+            </View>
+            <Switch
+              value={kittenMode}
+              onValueChange={setKittenMode}
+              trackColor={{ false: '#39393D', true: accent.color }}
+            />
+          </View>
+
+          <View style={sepStyle} />
+
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
               <View style={[styles.iconBadge, { backgroundColor: colors.successTint }]}>
                 <Ionicons name="shield-checkmark" size={16} color={colors.success} />
               </View>
@@ -521,7 +549,7 @@ export default function SettingsScreen() {
                         active && { color: accent.onAccent, fontWeight: '700' },
                       ]}
                     >
-                      {opt.label}
+                      {getDisplayContentPreferenceLabel(opt.value, kittenMode)}
                     </Text>
                   </Pressable>
                 );
@@ -547,8 +575,16 @@ export default function SettingsScreen() {
                       ]}
                     />
                     <View style={styles.flexOne}>
-                      <Text style={styles.rowLabel}>{provider.name}</Text>
-                      <Text style={styles.rowSub}>{provider.description}</Text>
+                      <Text style={styles.rowLabel}>
+                        {getDisplayProviderName(provider.id, provider.name, kittenMode)}
+                      </Text>
+                      <Text style={styles.rowSub}>
+                        {getDisplayProviderDescription(
+                          provider.id,
+                          provider.description,
+                          kittenMode,
+                        )}
+                      </Text>
                     </View>
                   </View>
                   <View

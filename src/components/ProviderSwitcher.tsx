@@ -4,8 +4,13 @@ import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
+import {
+  getDisplayProviderDescription,
+  getDisplayProviderName,
+} from '@/services/privacy/kittenMode';
 import { getProviders } from '@/services/providers/registry';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
@@ -16,6 +21,7 @@ interface ProviderSwitcherProps {
 
 export function ProviderSwitcher({ activeProviderId, onSelect }: ProviderSwitcherProps) {
   const accent = useAccent();
+  const kittenMode = useSettingsStore((s) => s.kittenMode);
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
@@ -30,6 +36,7 @@ export function ProviderSwitcher({ activeProviderId, onSelect }: ProviderSwitche
 
   const providers = getProviders();
   const active = providers.find((p) => p.id === activeProviderId) ?? providers[0];
+  const activeName = getDisplayProviderName(active.id, active.name, kittenMode);
 
   const closeModal = () => setOpenState({ open: false, session: -1 });
 
@@ -42,7 +49,7 @@ export function ProviderSwitcher({ activeProviderId, onSelect }: ProviderSwitche
           setOpenState({ open: true, session: lockSessionId });
         }}
         accessibilityRole="button"
-        accessibilityLabel={`Switch provider, currently ${active.name}`}
+        accessibilityLabel={`Switch provider, currently ${activeName}`}
       >
         <LiquidGlassSurface
           variant="regular"
@@ -51,7 +58,9 @@ export function ProviderSwitcher({ activeProviderId, onSelect }: ProviderSwitche
           style={styles.pill}
         >
           <View style={[styles.dot, { backgroundColor: accent.color }]} />
-          <Text style={styles.pillText}>{active.name}</Text>
+          <Text style={styles.pillText} numberOfLines={1}>
+            {activeName}
+          </Text>
           <Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
         </LiquidGlassSurface>
       </Pressable>
@@ -71,12 +80,28 @@ export function ProviderSwitcher({ activeProviderId, onSelect }: ProviderSwitche
               style={styles.sheet}
             >
               <View style={styles.handle} />
-              <Text style={styles.sheetTitle}>Providers</Text>
-              <Text style={styles.sheetSubtitle}>Choose a source or blend them all</Text>
+              <Text style={styles.sheetTitle}>
+                {kittenMode ? 'Channels' : 'Providers'}
+              </Text>
+              <Text style={styles.sheetSubtitle}>
+                {kittenMode
+                  ? 'Choose a cozy channel or blend them all'
+                  : 'Choose a source or blend them all'}
+              </Text>
 
               <View style={styles.list}>
                 {providers.map((provider) => {
                   const isSelected = provider.id === active.id;
+                  const displayName = getDisplayProviderName(
+                    provider.id,
+                    provider.name,
+                    kittenMode,
+                  );
+                  const displayDesc = getDisplayProviderDescription(
+                    provider.id,
+                    provider.description,
+                    kittenMode,
+                  );
                   return (
                     <Pressable
                       key={provider.id}
@@ -100,8 +125,8 @@ export function ProviderSwitcher({ activeProviderId, onSelect }: ProviderSwitche
                       }}
                     >
                       <View style={styles.rowText}>
-                        <Text style={styles.rowTitle}>{provider.name}</Text>
-                        <Text style={styles.rowDesc}>{provider.description}</Text>
+                        <Text style={styles.rowTitle}>{displayName}</Text>
+                        <Text style={styles.rowDesc}>{displayDesc}</Text>
                       </View>
                       {isSelected ? (
                         <Ionicons name="checkmark-circle" size={22} color={accent.color} />
@@ -124,9 +149,10 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     height: 36,
-    paddingHorizontal: spacing.md,
+    maxWidth: 132,
+    paddingHorizontal: spacing.sm + 2,
   },
   pillPressed: {
     opacity: 0.78,
@@ -135,11 +161,13 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
+    flexShrink: 0,
   },
   pillText: {
     color: colors.textPrimary,
     ...typography.footnote,
     fontWeight: '600',
+    flexShrink: 1,
   },
   backdrop: {
     flex: 1,
