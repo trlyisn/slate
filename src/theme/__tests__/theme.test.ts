@@ -8,7 +8,12 @@ import {
   getAvailableAccentThemes,
   PUBLIC_ACCENT_OPTIONS,
 } from '@/theme/accents';
-import { DEFAULT_APP_VERSION, formatAppVersionDisplay } from '@/utils/appVersion';
+import {
+  APP_RELEASE_LINE,
+  DEFAULT_APP_VERSION,
+  formatAppVersionDisplay,
+  resolveAppVersion,
+} from '@/utils/appVersion';
 
 function hexToRelativeLuminance(hex: string): number {
   const clean = hex.replace('#', '');
@@ -70,6 +75,32 @@ describe('app versioning', () => {
     expect(formatAppVersionDisplay('1.2.1', undefined)).toBe('1.2.1');
     expect(formatAppVersionDisplay('1.2.1', '   ')).toBe('1.2.1');
     expect(formatAppVersionDisplay(undefined, undefined)).toBe(DEFAULT_APP_VERSION);
+  });
+
+  it('resolves automatic minor versions from build number with optional override', () => {
+    expect(APP_RELEASE_LINE).toBe('1.2');
+    expect(
+      resolveAppVersion({ appVersionEnv: '', buildNumberEnv: '7' }),
+    ).toBe('1.2.7');
+    expect(
+      resolveAppVersion({ appVersionEnv: undefined, buildNumberEnv: '42' }),
+    ).toBe('1.2.42');
+    expect(
+      resolveAppVersion({ appVersionEnv: '1.3.0', buildNumberEnv: '7' }),
+    ).toBe('1.3.0');
+    expect(
+      resolveAppVersion({ appVersionEnv: undefined, buildNumberEnv: undefined }),
+    ).toBe(DEFAULT_APP_VERSION);
+    expect(
+      resolveAppVersion({ appVersionEnv: '', buildNumberEnv: 'abc' }),
+    ).toBe(DEFAULT_APP_VERSION);
+    expect(
+      resolveAppVersion({
+        appVersionEnv: '',
+        buildNumberEnv: '12',
+        releaseLine: '1.3',
+      }),
+    ).toBe('1.3.12');
   });
 
   it('matches package.json version', () => {

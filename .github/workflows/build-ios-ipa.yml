@@ -14,7 +14,7 @@ on:
         default: 'com.personal.slate'
         type: string
       app_version:
-        description: 'App marketing version (CFBundleShortVersionString, defaults to 1.2.1)'
+        description: 'Optional version override (leave blank for automatic 1.2.<run_number>)'
         required: false
         default: ''
         type: string
@@ -72,6 +72,11 @@ jobs:
           pod install --repo-update
 
       - name: Build unsigned Release .app (iphoneos)
+        env:
+          APP_NAME: ${{ inputs.app_name || 'Slate' }}
+          BUNDLE_ID: ${{ inputs.bundle_id || 'com.personal.slate' }}
+          APP_VERSION: ${{ inputs.app_version }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
           shopt -s nullglob
