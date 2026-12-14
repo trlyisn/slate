@@ -10,6 +10,7 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +25,7 @@ import {
   getDisplayContentPreferenceLabel,
   getDisplayProviderDescription,
   getDisplayProviderName,
+  getDisplayTag,
 } from '@/services/privacy/kittenMode';
 import { getConcreteProviders } from '@/services/providers/registry';
 import { CONTENT_PREFERENCE_OPTIONS } from '@/services/providers/types';
@@ -34,6 +36,7 @@ import {
 import { clearDecoyPin, hasDecoyPin, hasPin } from '@/services/security/pin';
 import { clearAllLocalData } from '@/services/storage/clearAll';
 import { useLibraryStore } from '@/store/useLibraryStore';
+import { usePhotosStore } from '@/store/usePhotosStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { getAvailableAccentThemes } from '@/theme/accents';
@@ -59,6 +62,7 @@ export default function SettingsScreen() {
   } | null>(null);
   const [backupSession, setBackupSession] = useState<number | null>(null);
   const [telemetrySession, setTelemetrySession] = useState<number | null>(null);
+  const [mutedInput, setMutedInput] = useState('');
   const [versionHint, setVersionHint] = useState<string | null>(null);
   const versionTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
   const versionHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -69,6 +73,7 @@ export default function SettingsScreen() {
   const relockTimeout = useSettingsStore((s) => s.relockTimeout);
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const kittenMode = useSettingsStore((s) => s.kittenMode);
+  const mutedTags = useSettingsStore((s) => s.mutedTags);
   const privacyShieldEnabled = useSettingsStore((s) => s.privacyShieldEnabled);
   const contentBlockerEnabled = useSettingsStore((s) => s.contentBlockerEnabled);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
@@ -84,6 +89,9 @@ export default function SettingsScreen() {
   const setRelockTimeout = useSettingsStore((s) => s.setRelockTimeout);
   const setIncognitoMode = useSettingsStore((s) => s.setIncognitoMode);
   const setKittenMode = useSettingsStore((s) => s.setKittenMode);
+  const addMutedTag = useSettingsStore((s) => s.addMutedTag);
+  const removeMutedTag = useSettingsStore((s) => s.removeMutedTag);
+  const clearMutedTags = useSettingsStore((s) => s.clearMutedTags);
   const setPrivacyShieldEnabled = useSettingsStore((s) => s.setPrivacyShieldEnabled);
   const setContentBlockerEnabled = useSettingsStore((s) => s.setContentBlockerEnabled);
   const setHdOnlyDefault = useSettingsStore((s) => s.setHdOnlyDefault);
@@ -94,6 +102,7 @@ export default function SettingsScreen() {
   const historyCount = useLibraryStore((s) => s.history.length);
   const searchesCount = useLibraryStore((s) => s.recentSearches.length);
   const bookmarksCount = useLibraryStore((s) => s.bookmarks.length);
+  const favoritePhotosCount = usePhotosStore((s) => s.favoritePhotos.length);
   const clearHistory = useLibraryStore((s) => s.clearHistory);
   const clearRecentSearches = useLibraryStore((s) => s.clearRecentSearches);
 
@@ -163,10 +172,25 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleAddMutedTags = () => {
+    const added = addMutedTag(mutedInput);
+    if (added.length > 0) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+    setMutedInput('');
+  };
+
+  const handleClearMutedTags = () => {
+    Alert.alert('Clear Muted Tags', 'Remove all muted tags across Videos and Photos?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: clearMutedTags },
+    ]);
+  };
+
   const handleClearAll = () => {
     Alert.alert(
       'Clear All Local Data',
-      'This deletes all bookmarks, collections, watch history, recent searches, settings, and your saved PINs.',
+      'This deletes all bookmarks, saved photos, collections, muted tags, watch history, recent searches, settings, and your saved PINs.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -194,6 +218,7 @@ export default function SettingsScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <AuroraBackground />
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE + 12 },
@@ -557,6 +582,103 @@ export default function SettingsScreen() {
               })}
             </View>
           </View>
+          <View style={sepStyle} />
+
+          <View style={styles.stackedRow}>
+            <View style={styles.mutedHeaderRow}>
+              <View style={styles.mutedTitleWrap}>
+                <Text style={styles.rowLabel}>Muted Tags</Text>
+                {mutedTags.length > 0 ? (
+                  <View
+                    style={[
+                      styles.mutedCountBadge,
+                      {
+                        backgroundColor: accent.tint,
+                        borderColor: accent.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.mutedCountText, { color: accent.color }]}>
+                      {mutedTags.length}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              {mutedTags.length > 0 ? (
+                <Pressable onPress={handleClearMutedTags} hitSlop={8}>
+                  <Text style={styles.mutedClearText}>Clear</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Text style={styles.rowSub}>
+              Hides matching videos in Feed/Search and excludes tags in Photos
+            </Text>
+            <View style={styles.mutedInputRow}>
+              <TextInput
+                value={mutedInput}
+                onChangeText={setMutedInput}
+                placeholder="Add tag(s) to mute…"
+                placeholderTextColor={colors.textTertiary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="done"
+                onSubmitEditing={handleAddMutedTags}
+                style={[
+                  styles.mutedInput,
+                  {
+                    backgroundColor: accent.surfaceElevatedTint,
+                    borderColor: accent.borderSubtle,
+                  },
+                ]}
+              />
+              <Pressable
+                onPress={handleAddMutedTags}
+                disabled={!mutedInput.trim()}
+                style={({ pressed }) => [
+                  styles.mutedAddBtn,
+                  { backgroundColor: accent.color },
+                  !mutedInput.trim() && styles.mutedAddBtnDisabled,
+                  pressed && styles.mutedPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Add muted tag"
+              >
+                <Ionicons name="add" size={20} color={accent.onAccent} />
+              </Pressable>
+            </View>
+            {mutedTags.length > 0 ? (
+              <View style={styles.mutedChipsWrap}>
+                {mutedTags.map((tag) => {
+                  const displayTag = getDisplayTag(tag, kittenMode);
+                  return (
+                    <Pressable
+                      key={tag}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                        removeMutedTag(tag);
+                      }}
+                      style={({ pressed }) => [
+                        styles.mutedChip,
+                        {
+                          backgroundColor: accent.surfaceElevatedTint,
+                          borderColor: accent.borderSubtle,
+                        },
+                        pressed && styles.mutedPressed,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Unmute ${displayTag}`}
+                    >
+                      <Text style={styles.mutedChipText}>
+                        <Text style={{ color: accent.color }}>#</Text>
+                        {displayTag}
+                      </Text>
+                      <Ionicons name="close" size={13} color={colors.textSecondary} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
         </View>
 
         {/* Providers */}
@@ -628,7 +750,7 @@ export default function SettingsScreen() {
               <Text style={styles.rowLabel}>Export / Import Backup (JSON)</Text>
             </View>
             <Text style={[styles.rowValue, { color: accent.color, fontWeight: '600' }]}>
-              {bookmarksCount}
+              {bookmarksCount + favoritePhotosCount}
             </Text>
           </Pressable>
 
@@ -945,5 +1067,82 @@ const styles = StyleSheet.create({
     ...typography.caption1,
     marginHorizontal: spacing.sm,
     marginTop: spacing.xs,
+  },
+  mutedHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  mutedTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  mutedCountBadge: {
+    minWidth: 20,
+    height: 18,
+    paddingHorizontal: 6,
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mutedCountText: {
+    ...typography.caption2,
+    fontWeight: '700',
+    ...tabularNums,
+  },
+  mutedClearText: {
+    color: colors.destructive,
+    ...typography.footnote,
+    fontWeight: '600',
+  },
+  mutedInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: 2,
+  },
+  mutedInput: {
+    flex: 1,
+    height: 40,
+    borderRadius: radii.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    color: colors.textPrimary,
+    paddingHorizontal: spacing.md,
+    ...typography.subhead,
+  },
+  mutedAddBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mutedAddBtnDisabled: {
+    opacity: 0.4,
+  },
+  mutedChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: 2,
+  },
+  mutedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  mutedChipText: {
+    color: colors.textPrimary,
+    ...typography.caption1,
+    fontWeight: '600',
+  },
+  mutedPressed: {
+    opacity: 0.72,
   },
 });

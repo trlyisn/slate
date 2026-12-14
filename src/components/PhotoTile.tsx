@@ -20,6 +20,7 @@ interface PhotoTileProps {
   columns: 2 | 3;
   bookmarked: boolean;
   onPress: (photo: PhotoItem) => void;
+  onLongPress?: (photo: PhotoItem) => void;
 }
 
 function isGifPhoto(photo: PhotoItem): boolean {
@@ -38,6 +39,7 @@ export const PhotoTile = React.memo(function PhotoTile({
   columns,
   bookmarked,
   onPress,
+  onLongPress,
 }: PhotoTileProps) {
   const accent = useAccent();
   const kittenMode = useSettingsStore((s) => s.kittenMode);
@@ -63,6 +65,8 @@ export const PhotoTile = React.memo(function PhotoTile({
     >
       <Pressable
         onPress={() => onPress(photo)}
+        onLongPress={onLongPress ? () => onLongPress(photo) : undefined}
+        delayLongPress={360}
         onPressIn={() => {
           pressScale.value = withSpring(0.97, { damping: 18, stiffness: 320 });
         }}

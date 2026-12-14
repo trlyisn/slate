@@ -20,7 +20,9 @@ import {
   serializeLibraryBackup,
 } from '@/services/storage/backup';
 import { useLibraryStore } from '@/store/useLibraryStore';
+import { usePhotosStore } from '@/store/usePhotosStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
@@ -41,12 +43,38 @@ export function BackupModal({ visible, openedSession, onClose }: BackupModalProp
   const itemsByKey = useLibraryStore((s) => s.itemsByKey);
   const importBackup = useLibraryStore((s) => s.importBackup);
 
+  const favoritePhotos = usePhotosStore((s) => s.favoritePhotos);
+  const photoCollections = usePhotosStore((s) => s.photoCollections);
+  const photosById = usePhotosStore((s) => s.photosById);
+  const importPhotosBackup = usePhotosStore((s) => s.importPhotosBackup);
+
+  const mutedTags = useSettingsStore((s) => s.mutedTags);
+  const setMutedTags = useSettingsStore((s) => s.setMutedTags);
+  const mergeMutedTags = useSettingsStore((s) => s.mergeMutedTags);
+
   const [importText, setImportText] = useState('');
   const [status, setStatus] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
 
   const exportedJson = useMemo(
-    () => serializeLibraryBackup({ bookmarks, collections, itemsByKey }),
-    [bookmarks, collections, itemsByKey],
+    () =>
+      serializeLibraryBackup({
+        bookmarks,
+        collections,
+        itemsByKey,
+        favoritePhotos,
+        photoCollections,
+        photosById,
+        mutedTags,
+      }),
+    [
+      bookmarks,
+      collections,
+      itemsByKey,
+      favoritePhotos,
+      photoCollections,
+      photosById,
+      mutedTags,
+    ],
   );
 
   const modalVisible =
@@ -75,10 +103,27 @@ export function BackupModal({ visible, openedSession, onClose }: BackupModalProp
     importBackup(parsed.data, mode);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setImportText('');
-    setStatus({
-      kind: 'ok',
-      text: `${mode === 'merge' ? 'Merged' : 'Restored'} ${parsed.data.bookmarks.length} bookmarks and ${parsed.data.collections.length} collections.`,
-    });
+    const actionLabel = mode === 'merge' ? 'Merged' : 'Restored';
+
+    if (parsed.data.version === 2) {
+      importPhotosBackup(parsed.data, mode);
+      if (mode === 'replace') {
+        setMutedTags(parsed.data.mutedTags);
+      } else {
+        mergeMutedTags(parsed.data.mutedTags);
+      }
+      const totalCols =
+        parsed.data.collections.length + parsed.data.photoCollections.length;
+      setStatus({
+        kind: 'ok',
+        text: `${actionLabel} ${parsed.data.bookmarks.length} videos, ${parsed.data.favoritePhotos.length} photos, ${totalCols} collections, and ${parsed.data.mutedTags.length} muted tags.`,
+      });
+    } else {
+      setStatus({
+        kind: 'ok',
+        text: `${actionLabel} v1 backup: ${parsed.data.bookmarks.length} video bookmarks and ${parsed.data.collections.length} collections (saved photos kept).`,
+      });
+    }
   };
 
   return (
@@ -105,8 +150,9 @@ export function BackupModal({ visible, openedSession, onClose }: BackupModalProp
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
             <Text style={styles.sectionLabel}>Export</Text>
             <Text style={styles.desc}>
-              Save your {bookmarks.length} bookmarks and {collections.length} collections before
-              re-signing or updating the IPA.
+              Save your {bookmarks.length} videos, {favoritePhotos.length} photos,{' '}
+              {collections.length + photoCollections.length} collections, and {mutedTags.length}{' '}
+              muted tags before re-signing or updating the IPA.
             </Text>
             <Pressable
               style={({ pressed }) => [

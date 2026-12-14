@@ -5,6 +5,7 @@ import {
   syncContentBlockerPreference,
   syncPrivacyShieldPreference,
 } from '@/services/native/bridge';
+import { normalizeMutedTag, parseMutedTagInput } from '@/services/privacy/tagBlacklist';
 import type { ContentPreference } from '@/services/providers/types';
 import type { RelockTimeout } from '@/services/security/lockPolicy';
 import type { AccentThemeId } from '@/theme/accents';
@@ -24,6 +25,7 @@ interface SettingsDataState {
   hdOnlyDefault: boolean;
   contentPreference: ContentPreference;
   kittenMode: boolean;
+  mutedTags: string[];
   lifetimeBlockedCount: number;
   accentTheme: AccentThemeId;
   phosphorThemeUnlocked: boolean;
@@ -47,6 +49,11 @@ export interface SettingsStore extends SettingsDataState {
   setContentPreference: (pref: ContentPreference) => void;
   setKittenMode: (enabled: boolean) => void;
   toggleKittenMode: () => void;
+  addMutedTag: (raw: string) => string[];
+  removeMutedTag: (tag: string) => void;
+  setMutedTags: (tags: string[]) => void;
+  mergeMutedTags: (tags: string[]) => void;
+  clearMutedTags: () => void;
   incrementBlockedCount: (delta?: number) => void;
   setAccentTheme: (theme: AccentThemeId) => void;
   unlockPhosphorTheme: () => void;
@@ -66,6 +73,7 @@ const initialSettings: SettingsDataState = {
   hdOnlyDefault: true,
   contentPreference: 'standard',
   kittenMode: false,
+  mutedTags: [],
   lifetimeBlockedCount: 0,
   accentTheme: 'blue',
   phosphorThemeUnlocked: false,
@@ -116,6 +124,65 @@ export const useSettingsStore = create<SettingsStore>()(
 
       toggleKittenMode: () => set((state) => ({ kittenMode: !state.kittenMode })),
 
+      addMutedTag: (raw) => {
+        const parsed = parseMutedTagInput(raw);
+        if (parsed.length === 0) return [];
+        const added: string[] = [];
+        set((state) => {
+          const existing = new Set(state.mutedTags.map(normalizeMutedTag));
+          const next = [...state.mutedTags];
+          for (const tag of parsed) {
+            if (!existing.has(tag)) {
+              existing.add(tag);
+              next.push(tag);
+              added.push(tag);
+            }
+          }
+          if (added.length === 0) return state;
+          return { mutedTags: next };
+        });
+        return added;
+      },
+
+      removeMutedTag: (tag) => {
+        const target = normalizeMutedTag(tag);
+        if (!target) return;
+        set((state) => ({
+          mutedTags: state.mutedTags.filter((item) => normalizeMutedTag(item) !== target),
+        }));
+      },
+
+      setMutedTags: (tags) => {
+        const seen = new Set<string>();
+        const normalized: string[] = [];
+        for (const raw of tags) {
+          const norm = normalizeMutedTag(raw);
+          if (!norm || seen.has(norm)) continue;
+          seen.add(norm);
+          normalized.push(norm);
+        }
+        set({ mutedTags: normalized });
+      },
+
+      mergeMutedTags: (tags) => {
+        if (tags.length === 0) return;
+        set((state) => {
+          const existing = new Set(state.mutedTags.map(normalizeMutedTag));
+          const next = [...state.mutedTags];
+          let changed = false;
+          for (const raw of tags) {
+            const norm = normalizeMutedTag(raw);
+            if (!norm || existing.has(norm)) continue;
+            existing.add(norm);
+            next.push(norm);
+            changed = true;
+          }
+          return changed ? { mutedTags: next } : state;
+        });
+      },
+
+      clearMutedTags: () => set({ mutedTags: [] }),
+
       incrementBlockedCount: (delta = 1) =>
         set((state) => ({
           lifetimeBlockedCount: state.lifetimeBlockedCount + Math.max(0, delta),
@@ -148,6 +215,7 @@ export const useSettingsStore = create<SettingsStore>()(
         hdOnlyDefault: state.hdOnlyDefault,
         contentPreference: state.contentPreference,
         kittenMode: state.kittenMode,
+        mutedTags: state.mutedTags,
         lifetimeBlockedCount: state.lifetimeBlockedCount,
         accentTheme: state.accentTheme,
         phosphorThemeUnlocked: state.phosphorThemeUnlocked,

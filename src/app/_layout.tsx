@@ -170,6 +170,18 @@ export default function RootLayout() {
                 contentStyle: { backgroundColor: colors.bg },
               }}
             />
+            <Stack.Screen
+              name="photo-collection/[id]"
+              options={{
+                headerShown: true,
+                headerStyle: { backgroundColor: colors.bg },
+                headerTintColor: colors.textPrimary,
+                headerTitleStyle: { color: colors.textPrimary, fontWeight: '600' },
+                headerShadowVisible: false,
+                headerBackTitle: 'Library',
+                contentStyle: { backgroundColor: colors.bg },
+              }}
+            />
           </Stack>
 
           <AppSwitcherShieldFallback visible={showJsShield} />

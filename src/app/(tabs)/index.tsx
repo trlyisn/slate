@@ -24,6 +24,7 @@ import {
   getDisplayContentPreferenceLabel,
   getDisplayProviderName,
 } from '@/services/privacy/kittenMode';
+import { filterMutedMediaItems } from '@/services/privacy/tagBlacklist';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
 import {
   getMediaKey,
@@ -54,6 +55,7 @@ export default function FeedScreen() {
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const toggleIncognitoMode = useSettingsStore((s) => s.toggleIncognitoMode);
   const kittenMode = useSettingsStore((s) => s.kittenMode);
+  const mutedTags = useSettingsStore((s) => s.mutedTags);
   const lockEnabled = useSettingsStore((s) => s.lockEnabled);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
   const contentPreference = useSettingsStore((s) => s.contentPreference);
@@ -93,6 +95,10 @@ export default function FeedScreen() {
   const [activeTag, setActiveTag] = useState<string | null>(null);
 
   const [items, setItems] = useState<MediaItem[]>([]);
+  const visibleItems = useMemo(
+    () => filterMutedMediaItems(items, mutedTags),
+    [items, mutedTags],
+  );
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -425,7 +431,7 @@ export default function FeedScreen() {
         <FlatList
           ref={flatListRef}
           key={layoutMode}
-          data={items}
+          data={visibleItems}
           numColumns={layoutMode === 'grid' ? 2 : 1}
           keyExtractor={(item) => getMediaKey(item.providerId, item.id)}
           columnWrapperStyle={layoutMode === 'grid' ? styles.gridRow : undefined}
@@ -467,7 +473,11 @@ export default function FeedScreen() {
           ListEmptyComponent={
             <View style={styles.centerEmpty}>
               <Ionicons name="film-outline" size={36} color={colors.textTertiary} />
-              <Text style={styles.stateText}>No videos found for these filters.</Text>
+              <Text style={styles.stateText}>
+                {items.length > 0 && visibleItems.length === 0
+                  ? 'All loaded videos matched your Muted Tags.'
+                  : 'No videos found for these filters.'}
+              </Text>
             </View>
           }
           ListFooterComponent={

@@ -8,6 +8,7 @@ import {
   FlatList,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -16,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuroraBackground } from '@/components/AuroraBackground';
+import { AuroraSearchBar } from '@/components/AuroraSearchBar';
 import { CollectionSheet } from '@/components/CollectionSheet';
 import { FullscreenPhotoViewer } from '@/components/FullscreenPhotoViewer';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
@@ -25,11 +27,12 @@ import {
   getDisplayCollectionName,
   getDisplayThumbnailSource,
   getDisplayTitle,
+  getKittenImage,
 } from '@/services/privacy/kittenMode';
 import type { PhotoItem } from '@/services/providers/realbooru';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { type MediaCollection, useLibraryStore } from '@/store/useLibraryStore';
-import { usePhotosStore } from '@/store/usePhotosStore';
+import { type PhotoCollection, usePhotosStore } from '@/store/usePhotosStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -44,14 +47,30 @@ import {
 } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 import { formatRelativeTime } from '@/utils/format';
+import { getPhotoImageSource } from '@/utils/imageSource';
+import {
+  filterAndSortPhotos,
+  filterAndSortVideos,
+  PHOTO_SORT_OPTIONS,
+  type PhotoSortOption,
+  pickRandomIndex,
+  VIDEO_SORT_OPTIONS,
+  type VideoSortOption,
+} from '@/utils/libraryFilters';
 
 type MediaTab = 'videos' | 'photos';
 type Segment = 'saved' | 'collections' | 'history';
+type PhotoSegment = 'saved' | 'collections';
 
 const SEGMENTS: { key: Segment; label: string }[] = [
   { key: 'saved', label: 'Saved' },
   { key: 'collections', label: 'Collections' },
   { key: 'history', label: 'History' },
+];
+
+const PHOTO_SEGMENTS: { key: PhotoSegment; label: string }[] = [
+  { key: 'saved', label: 'Saved' },
+  { key: 'collections', label: 'Collections' },
 ];
 
 export default function LibraryScreen() {
@@ -63,6 +82,11 @@ export default function LibraryScreen() {
 
   const [mediaTab, setMediaTab] = useState<MediaTab>('videos');
   const [segment, setSegment] = useState<Segment>('saved');
+  const [photoSegment, setPhotoSegment] = useState<PhotoSegment>('saved');
+  const [videoQuery, setVideoQuery] = useState('');
+  const [videoSort, setVideoSort] = useState<VideoSortOption>('newest');
+  const [photoQuery, setPhotoQuery] = useState('');
+  const [photoSort, setPhotoSort] = useState<PhotoSortOption>('newest');
   const [photoViewerState, setPhotoViewerState] = useState<{
     index: number;
     session: number;
@@ -74,9 +98,12 @@ export default function LibraryScreen() {
   }>({ item: null, session: -1 });
   const [modalState, setModalState] = useState<{
     mode: 'create' | 'rename';
+    target: 'video' | 'photo';
     session: number;
   } | null>(null);
   const [editingCollection, setEditingCollection] = useState<MediaCollection | null>(null);
+  const [editingPhotoCollection, setEditingPhotoCollection] =
+    useState<PhotoCollection | null>(null);
   const [collectionName, setCollectionName] = useState('');
 
   const modalVisible =
@@ -99,11 +126,26 @@ export default function LibraryScreen() {
   const clearHistory = useLibraryStore((s) => s.clearHistory);
   const putCachedItem = usePlayerCacheStore((s) => s.put);
   const favoritePhotos = usePhotosStore((s) => s.favoritePhotos);
+  const photoCollections = usePhotosStore((s) => s.photoCollections);
+  const photosById = usePhotosStore((s) => s.photosById);
+  const createPhotoCollection = usePhotosStore((s) => s.createPhotoCollection);
+  const renamePhotoCollection = usePhotosStore((s) => s.renamePhotoCollection);
+  const deletePhotoCollection = usePhotosStore((s) => s.deletePhotoCollection);
   const setPendingSearchTag = usePhotosStore((s) => s.setPendingSearchTag);
 
   const bookmarkSet = useMemo(
     () => new Set(bookmarks.map((b) => getMediaKey(b.providerId, b.id))),
     [bookmarks],
+  );
+
+  const filteredBookmarks = useMemo(
+    () => filterAndSortVideos(bookmarks, videoQuery, videoSort, kittenMode),
+    [bookmarks, videoQuery, videoSort, kittenMode],
+  );
+
+  const filteredPhotos = useMemo(
+    () => filterAndSortPhotos(favoritePhotos, photoQuery, photoSort, kittenMode),
+    [favoritePhotos, photoQuery, photoSort, kittenMode],
   );
 
   const openPlayer = (item: MediaItem) => {
@@ -114,22 +156,53 @@ export default function LibraryScreen() {
     });
   };
 
-  const openCreateModal = () => {
+  const handleSurpriseVideo = () => {
+    if (filteredBookmarks.length <= 1) return;
+    const idx = pickRandomIndex(filteredBookmarks.length);
+    if (idx === -1) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    openPlayer(filteredBookmarks[idx]);
+  };
+
+  const handleSurprisePhoto = () => {
+    if (filteredPhotos.length <= 1) return;
+    const idx = pickRandomIndex(filteredPhotos.length);
+    if (idx === -1) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setPhotoViewerState({ index: idx, session: lockSessionId, token: Date.now() });
+  };
+
+  const openCreateModal = (target: 'video' | 'photo') => {
     setEditingCollection(null);
+    setEditingPhotoCollection(null);
     setCollectionName('');
-    setModalState({ mode: 'create', session: lockSessionId });
+    setModalState({ mode: 'create', target, session: lockSessionId });
   };
 
   const openRenameModal = (col: MediaCollection) => {
+    setEditingPhotoCollection(null);
     setEditingCollection(col);
     setCollectionName(col.name);
-    setModalState({ mode: 'rename', session: lockSessionId });
+    setModalState({ mode: 'rename', target: 'video', session: lockSessionId });
+  };
+
+  const openRenamePhotoModal = (col: PhotoCollection) => {
+    setEditingCollection(null);
+    setEditingPhotoCollection(col);
+    setCollectionName(col.name);
+    setModalState({ mode: 'rename', target: 'photo', session: lockSessionId });
   };
 
   const submitCollectionModal = () => {
     const trimmed = collectionName.trim();
     if (!trimmed) return;
-    if (modalState?.mode === 'create') {
+    if (modalState?.target === 'photo') {
+      if (modalState.mode === 'create') {
+        createPhotoCollection(trimmed);
+      } else if (editingPhotoCollection) {
+        renamePhotoCollection(editingPhotoCollection.id, trimmed);
+      }
+    } else if (modalState?.mode === 'create') {
       createCollection(trimmed);
     } else if (modalState?.mode === 'rename' && editingCollection) {
       renameCollection(editingCollection.id, trimmed);
@@ -138,6 +211,7 @@ export default function LibraryScreen() {
     setModalState(null);
     setCollectionName('');
     setEditingCollection(null);
+    setEditingPhotoCollection(null);
   };
 
   const confirmDeleteCollection = (col: MediaCollection) => {
@@ -150,6 +224,21 @@ export default function LibraryScreen() {
           text: 'Delete',
           style: 'destructive',
           onPress: () => deleteCollection(col.id),
+        },
+      ],
+    );
+  };
+
+  const confirmDeletePhotoCollection = (col: PhotoCollection) => {
+    Alert.alert(
+      'Delete Collection',
+      `Delete “${col.name}”? Saved photos won’t be removed.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => deletePhotoCollection(col.id),
         },
       ],
     );
@@ -168,9 +257,26 @@ export default function LibraryScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Library</Text>
         <View style={styles.headerActions}>
-          {mediaTab === 'videos' && segment === 'collections' ? (
+          {mediaTab === 'videos' && segment === 'saved' && filteredBookmarks.length > 1 ? (
             <Pressable
-              onPress={openCreateModal}
+              onPress={handleSurpriseVideo}
+              hitSlop={4}
+              style={({ pressed }) => pressed && styles.pressed}
+              accessibilityRole="button"
+              accessibilityLabel="Surprise me random saved video"
+            >
+              <LiquidGlassSurface
+                variant="regular"
+                interactive
+                borderRadius={radii.pill}
+                style={styles.shuffleBtn}
+              >
+                <Ionicons name="shuffle-outline" size={18} color={colors.textPrimary} />
+              </LiquidGlassSurface>
+            </Pressable>
+          ) : mediaTab === 'videos' && segment === 'collections' ? (
+            <Pressable
+              onPress={() => openCreateModal('video')}
               style={({ pressed }) => [
                 styles.actionPill,
                 { backgroundColor: accent.color },
@@ -186,6 +292,35 @@ export default function LibraryScreen() {
               style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
             >
               <Text style={styles.clearBtnText}>Clear</Text>
+            </Pressable>
+          ) : mediaTab === 'photos' && photoSegment === 'saved' && filteredPhotos.length > 1 ? (
+            <Pressable
+              onPress={handleSurprisePhoto}
+              hitSlop={4}
+              style={({ pressed }) => pressed && styles.pressed}
+              accessibilityRole="button"
+              accessibilityLabel="Surprise me random saved photo"
+            >
+              <LiquidGlassSurface
+                variant="regular"
+                interactive
+                borderRadius={radii.pill}
+                style={styles.shuffleBtn}
+              >
+                <Ionicons name="shuffle-outline" size={18} color={colors.textPrimary} />
+              </LiquidGlassSurface>
+            </Pressable>
+          ) : mediaTab === 'photos' && photoSegment === 'collections' ? (
+            <Pressable
+              onPress={() => openCreateModal('photo')}
+              style={({ pressed }) => [
+                styles.actionPill,
+                { backgroundColor: accent.color },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons name="add" size={18} color={accent.onAccent} />
+              <Text style={[styles.actionPillText, { color: accent.onAccent }]}>New</Text>
             </Pressable>
           ) : null}
         </View>
@@ -273,51 +408,274 @@ export default function LibraryScreen() {
       ) : null}
 
       {mediaTab === 'photos' ? (
+        <View style={styles.segmentWrap}>
+          <LiquidGlassSurface variant="regular" borderRadius={radii.md} style={styles.segmentedControl}>
+            {PHOTO_SEGMENTS.map((seg) => {
+              const active = photoSegment === seg.key;
+              return (
+                <Pressable
+                  key={seg.key}
+                  style={[
+                    styles.segmentBtn,
+                    active && {
+                      backgroundColor: accent.tintStrong,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: accent.borderStrong,
+                    },
+                  ]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    setPhotoSegment(seg.key);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      active && styles.segmentTextActive,
+                    ]}
+                  >
+                    {seg.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </LiquidGlassSurface>
+        </View>
+      ) : null}
+
+      {mediaTab === 'photos' && photoSegment === 'saved' ? (
+        <>
+          {favoritePhotos.length > 0 ? (
+            <View style={styles.controlsWrap}>
+              <AuroraSearchBar
+                value={photoQuery}
+                onChangeText={setPhotoQuery}
+                onSubmit={() => {}}
+                onClear={() => setPhotoQuery('')}
+                placeholder={
+                  kittenMode
+                    ? 'Filter cozy tags…'
+                    : 'Filter saved photos by tag…'
+                }
+              />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.sortRow}
+              >
+                {PHOTO_SORT_OPTIONS.map((opt) => {
+                  const active = photoSort === opt.key;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                        setPhotoSort(opt.key);
+                      }}
+                      style={({ pressed }) => [
+                        styles.sortChip,
+                        active
+                          ? {
+                              backgroundColor: accent.tintStrong,
+                              borderColor: accent.borderStrong,
+                            }
+                          : styles.sortChipIdle,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.sortChipText,
+                          active && { color: accent.color, fontWeight: '700' },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : null}
+          <FlatList
+            key="library-photos-2col"
+            data={filteredPhotos}
+            numColumns={2}
+            keyExtractor={(item: PhotoItem) => item.id}
+            columnWrapperStyle={styles.gridRow}
+            contentContainerStyle={[
+              styles.listContent,
+              { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
+            ]}
+            renderItem={({ item, index }) => (
+              <PhotoTile
+                photo={item}
+                columns={2}
+                bookmarked
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                  setPhotoViewerState({
+                    index,
+                    session: lockSessionId,
+                    token: Date.now(),
+                  });
+                }}
+              />
+            )}
+            ListEmptyComponent={
+              favoritePhotos.length > 0 && photoQuery.trim().length > 0 ? (
+                <View style={styles.empty}>
+                  <View
+                    style={[
+                      styles.emptyIconCircle,
+                      { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
+                    ]}
+                  >
+                    <Ionicons name="search-outline" size={28} color={accent.color} />
+                  </View>
+                  <Text style={styles.emptyTitle}>No matching photos</Text>
+                  <Text style={styles.emptyText}>
+                    No saved photos matched “{photoQuery.trim()}”.
+                  </Text>
+                  <Pressable
+                    style={[styles.emptyBtn, { backgroundColor: accent.color }]}
+                    onPress={() => setPhotoQuery('')}
+                  >
+                    <Text style={[styles.emptyBtnText, { color: accent.onAccent }]}>
+                      Clear Filter
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.empty}>
+                  <View
+                    style={[
+                      styles.emptyIconCircle,
+                      { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
+                    ]}
+                  >
+                    <Ionicons name="images-outline" size={30} color={accent.color} />
+                  </View>
+                  <Text style={styles.emptyTitle}>No saved photos</Text>
+                  <Text style={styles.emptyText}>
+                    Open any photo in the Photos tab and tap bookmark to keep it here on-device.
+                  </Text>
+                  <Pressable
+                    style={[styles.emptyBtn, { backgroundColor: accent.color }]}
+                    onPress={() => router.navigate('/photos')}
+                  >
+                    <Text style={[styles.emptyBtnText, { color: accent.onAccent }]}>
+                      Browse Photos
+                    </Text>
+                  </Pressable>
+                </View>
+              )
+            }
+          />
+        </>
+      ) : null}
+
+      {mediaTab === 'photos' && photoSegment === 'collections' ? (
         <FlatList
-          key="library-photos-2col"
-          data={favoritePhotos}
-          numColumns={2}
-          keyExtractor={(item: PhotoItem) => item.id}
-          columnWrapperStyle={styles.gridRow}
+          data={photoCollections}
+          keyExtractor={(item) => item.id}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
           ]}
-          renderItem={({ item, index }) => (
-            <PhotoTile
-              photo={item}
-              columns={2}
-              bookmarked
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                setPhotoViewerState({
-                  index,
-                  session: lockSessionId,
-                  token: Date.now(),
-                });
-              }}
-            />
-          )}
+          renderItem={({ item: col }) => {
+            const firstId = col.photoIds[0];
+            const coverPhoto = firstId
+              ? photosById[firstId] ?? favoritePhotos.find((p) => p.id === firstId)
+              : undefined;
+            const coverSource = kittenMode
+              ? firstId
+                ? getKittenImage(`realbooru:${firstId}`)
+                : null
+              : coverPhoto
+                ? getPhotoImageSource(coverPhoto.thumbnailUrl, 'realbooru')
+                : null;
+            const displayColName = getDisplayCollectionName(
+              col.name,
+              col.id,
+              kittenMode,
+            );
+            return (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.collectionCard,
+                  {
+                    backgroundColor: accent.surfaceTint,
+                    borderColor: accent.borderSubtle,
+                  },
+                  pressed && styles.pressed,
+                ]}
+                onPress={() =>
+                  router.push({
+                    pathname: '/photo-collection/[id]',
+                    params: { id: col.id },
+                  })
+                }
+              >
+                <View
+                  style={[
+                    styles.collectionThumb,
+                    { backgroundColor: accent.surfaceElevatedTint },
+                  ]}
+                >
+                  {coverSource !== null ? (
+                    <Image
+                      source={coverSource}
+                      style={styles.thumbImg}
+                      contentFit="cover"
+                    />
+                  ) : (
+                    <Ionicons name="images-outline" size={24} color={accent.color} />
+                  )}
+                </View>
+                <View style={styles.collectionMeta}>
+                  <Text style={styles.collectionName} numberOfLines={1}>
+                    {displayColName}
+                  </Text>
+                  <Text style={styles.collectionCount}>
+                    {col.photoIds.length}{' '}
+                    {col.photoIds.length === 1 ? 'photo' : 'photos'}
+                  </Text>
+                </View>
+                <View style={styles.collectionActions}>
+                  <Pressable
+                    onPress={() => openRenamePhotoModal(col)}
+                    style={styles.iconBtn}
+                    accessibilityLabel={`Rename ${displayColName}`}
+                  >
+                    <Ionicons name="pencil-outline" size={18} color={accent.color} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => confirmDeletePhotoCollection(col)}
+                    style={styles.iconBtn}
+                    accessibilityLabel={`Delete ${displayColName}`}
+                  >
+                    <Ionicons name="trash-outline" size={18} color={colors.destructive} />
+                  </Pressable>
+                </View>
+              </Pressable>
+            );
+          }}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <View
-                style={[
-                  styles.emptyIconCircle,
-                  { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
-                ]}
-              >
-                <Ionicons name="images-outline" size={30} color={accent.color} />
+              <View style={[styles.emptyIconCircle, { backgroundColor: accent.tint, borderColor: accent.borderSubtle }]}>
+                <Ionicons name="folder-outline" size={30} color={accent.color} />
               </View>
-              <Text style={styles.emptyTitle}>No saved photos</Text>
+              <Text style={styles.emptyTitle}>No photo collections yet</Text>
               <Text style={styles.emptyText}>
-                Open any photo in the Photos tab and tap bookmark to keep it here on-device.
+                Create local folders to organize saved photos your way.
               </Text>
               <Pressable
                 style={[styles.emptyBtn, { backgroundColor: accent.color }]}
-                onPress={() => router.navigate('/photos')}
+                onPress={() => openCreateModal('photo')}
               >
                 <Text style={[styles.emptyBtnText, { color: accent.onAccent }]}>
-                  Browse Photos
+                  Create Collection
                 </Text>
               </Pressable>
             </View>
@@ -326,40 +684,115 @@ export default function LibraryScreen() {
       ) : null}
 
       {mediaTab === 'videos' && segment === 'saved' ? (
-        <FlatList
-          key={layoutMode}
-          data={bookmarks}
-          numColumns={layoutMode === 'grid' ? 2 : 1}
-          keyExtractor={(item) => getMediaKey(item.providerId, item.id)}
-          columnWrapperStyle={layoutMode === 'grid' ? styles.gridRow : undefined}
-          contentContainerStyle={[
-            styles.listContent,
-            { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
-          ]}
-          renderItem={({ item }) => (
-            <VideoCard
-              item={item}
-              mode={layoutMode}
-              bookmarked
-              onPress={openPlayer}
-              onToggleBookmark={toggleBookmark}
-              onOpenCollections={(selected) =>
-                setCollectionState({ item: selected, session: lockSessionId })
-              }
-            />
-          )}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <View style={[styles.emptyIconCircle, { backgroundColor: accent.tint, borderColor: accent.borderSubtle }]}>
-                <Ionicons name="bookmark-outline" size={30} color={accent.color} />
-              </View>
-              <Text style={styles.emptyTitle}>No saved videos</Text>
-              <Text style={styles.emptyText}>
-                Tap the bookmark icon on any video to keep it here on-device.
-              </Text>
+        <>
+          {bookmarks.length > 0 ? (
+            <View style={styles.controlsWrap}>
+              <AuroraSearchBar
+                value={videoQuery}
+                onChangeText={setVideoQuery}
+                onSubmit={() => {}}
+                onClear={() => setVideoQuery('')}
+                placeholder="Filter saved videos…"
+              />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.sortRow}
+              >
+                {VIDEO_SORT_OPTIONS.map((opt) => {
+                  const active = videoSort === opt.key;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                        setVideoSort(opt.key);
+                      }}
+                      style={({ pressed }) => [
+                        styles.sortChip,
+                        active
+                          ? {
+                              backgroundColor: accent.tintStrong,
+                              borderColor: accent.borderStrong,
+                            }
+                          : styles.sortChipIdle,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.sortChipText,
+                          active && { color: accent.color, fontWeight: '700' },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
             </View>
-          }
-        />
+          ) : null}
+          <FlatList
+            key={layoutMode}
+            data={filteredBookmarks}
+            numColumns={layoutMode === 'grid' ? 2 : 1}
+            keyExtractor={(item) => getMediaKey(item.providerId, item.id)}
+            columnWrapperStyle={layoutMode === 'grid' ? styles.gridRow : undefined}
+            contentContainerStyle={[
+              styles.listContent,
+              { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
+            ]}
+            renderItem={({ item }) => (
+              <VideoCard
+                item={item}
+                mode={layoutMode}
+                bookmarked
+                onPress={openPlayer}
+                onToggleBookmark={toggleBookmark}
+                onOpenCollections={(selected) =>
+                  setCollectionState({ item: selected, session: lockSessionId })
+                }
+              />
+            )}
+            ListEmptyComponent={
+              bookmarks.length > 0 && videoQuery.trim().length > 0 ? (
+                <View style={styles.empty}>
+                  <View
+                    style={[
+                      styles.emptyIconCircle,
+                      { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
+                    ]}
+                  >
+                    <Ionicons name="search-outline" size={28} color={accent.color} />
+                  </View>
+                  <Text style={styles.emptyTitle}>No matching videos</Text>
+                  <Text style={styles.emptyText}>
+                    No saved videos matched “{videoQuery.trim()}”.
+                  </Text>
+                  <Pressable
+                    style={[styles.emptyBtn, { backgroundColor: accent.color }]}
+                    onPress={() => setVideoQuery('')}
+                  >
+                    <Text style={[styles.emptyBtnText, { color: accent.onAccent }]}>
+                      Clear Filter
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.empty}>
+                  <View style={[styles.emptyIconCircle, { backgroundColor: accent.tint, borderColor: accent.borderSubtle }]}>
+                    <Ionicons name="bookmark-outline" size={30} color={accent.color} />
+                  </View>
+                  <Text style={styles.emptyTitle}>No saved videos</Text>
+                  <Text style={styles.emptyText}>
+                    Tap the bookmark icon on any video to keep it here on-device.
+                  </Text>
+                </View>
+              )
+            }
+          />
+        </>
       ) : null}
 
       {mediaTab === 'videos' && segment === 'collections' ? (
@@ -459,7 +892,7 @@ export default function LibraryScreen() {
               </Text>
               <Pressable
                 style={[styles.emptyBtn, { backgroundColor: accent.color }]}
-                onPress={openCreateModal}
+                onPress={() => openCreateModal('video')}
               >
                 <Text style={[styles.emptyBtnText, { color: accent.onAccent }]}>
                   Create Collection
@@ -573,7 +1006,7 @@ export default function LibraryScreen() {
 
       <FullscreenPhotoViewer
         key={photoViewerState ? `lib_viewer_${photoViewerState.token}` : 'lib_viewer_closed'}
-        photos={favoritePhotos}
+        photos={filteredPhotos}
         initialIndex={photoViewerState?.index ?? 0}
         visible={photoViewerState !== null}
         openedSession={photoViewerState?.session ?? -1}
@@ -606,7 +1039,13 @@ export default function LibraryScreen() {
               style={styles.modalCard}
             >
               <Text style={styles.modalTitle}>
-                {modalState?.mode === 'rename' ? 'Rename Collection' : 'New Collection'}
+                {modalState?.mode === 'rename'
+                  ? modalState.target === 'photo'
+                    ? 'Rename Photo Collection'
+                    : 'Rename Collection'
+                  : modalState?.target === 'photo'
+                    ? 'New Photo Collection'
+                    : 'New Collection'}
               </Text>
               <TextInput
                 value={collectionName}
@@ -709,6 +1148,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md + 2,
     height: 36,
     borderRadius: radii.pill,
+  },
+  shuffleBtn: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  controlsWrap: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  sortRow: {
+    gap: spacing.sm,
+    paddingVertical: 2,
+  },
+  sortChip: {
+    height: 30,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sortChipIdle: {
+    backgroundColor: colors.glassSurface,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+  },
+  sortChipText: {
+    color: colors.textSecondary,
+    ...typography.caption1,
+    fontWeight: '600',
   },
   actionPillText: {
     ...typography.subhead,

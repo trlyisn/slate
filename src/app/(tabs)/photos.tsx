@@ -21,6 +21,7 @@ import { FullscreenPhotoViewer } from '@/components/FullscreenPhotoViewer';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { PhotoTile } from '@/components/PhotoTile';
 import { getDisplayTag } from '@/services/privacy/kittenMode';
+import { filterMutedPhotos } from '@/services/privacy/tagBlacklist';
 import {
   fetchRealbooruPhotos,
   type PhotoItem,
@@ -37,6 +38,7 @@ import {
   typography,
 } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
+import { pickRandomIndex } from '@/utils/libraryFilters';
 
 export default function PhotosScreen() {
   const insets = useSafeAreaInsets();
@@ -44,7 +46,9 @@ export default function PhotosScreen() {
 
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const kittenMode = useSettingsStore((s) => s.kittenMode);
+  const mutedTags = useSettingsStore((s) => s.mutedTags);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
+  const mutedKey = mutedTags.join(',');
 
   const favoritePhotos = usePhotosStore((s) => s.favoritePhotos);
   const recentPhotoTags = usePhotosStore((s) => s.recentPhotoTags);
@@ -69,7 +73,7 @@ export default function PhotosScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
 
   const [viewerState, setViewerState] = useState<{
     index: number;
@@ -79,8 +83,19 @@ export default function PhotosScreen() {
 
   const requestIdRef = useRef(0);
   const flatListRef = useRef<FlatList<PhotoItem>>(null);
+  const mutedTagsRef = useRef(mutedTags);
 
-  const isRefreshingQuery = loadedQuery !== null && loadedQuery !== submittedQuery;
+  useEffect(() => {
+    mutedTagsRef.current = mutedTags;
+  }, [mutedTags]);
+
+  const queryKey = `${submittedQuery}|${mutedKey}`;
+  const isRefreshingQuery = loadedKey !== null && loadedKey !== queryKey;
+
+  const visiblePhotos = useMemo(
+    () => filterMutedPhotos(photos, mutedTags),
+    [photos, mutedTags],
+  );
 
   const loadPage = useCallback(
     async (
@@ -90,6 +105,8 @@ export default function PhotosScreen() {
     ) => {
       const reqId = ++requestIdRef.current;
       const targetQuery = queryOverride !== undefined ? queryOverride : submittedQuery;
+      const targetMuted = mutedTagsRef.current;
+      const reqKey = `${targetQuery}|${targetMuted.join(',')}`;
 
       if (mode === 'initial') setLoading(true);
       if (mode === 'refresh') setRefreshing(true);
@@ -101,6 +118,7 @@ export default function PhotosScreen() {
           page: targetPage,
           limit: 30,
           tags: targetQuery,
+          mutedTags: targetMuted,
         });
         if (reqId !== requestIdRef.current) return;
 
@@ -111,7 +129,7 @@ export default function PhotosScreen() {
         });
         setPage(result.page);
         setHasMore(result.hasMore);
-        setLoadedQuery(targetQuery);
+        setLoadedKey(reqKey);
       } catch (err) {
         if (reqId !== requestIdRef.current) return;
         setError(err instanceof Error ? err.message : 'Unable to load photos.');
@@ -126,15 +144,17 @@ export default function PhotosScreen() {
     [submittedQuery],
   );
 
-  // Initial and tag-change fetch
+  // Initial, tag-change, and muted-tag-change fetch
   useEffect(() => {
     const reqId = ++requestIdRef.current;
     let cancelled = false;
+    const activeMuted = mutedKey ? mutedKey.split(',') : [];
 
     fetchRealbooruPhotos({
       page: 0,
       limit: 30,
       tags: submittedQuery,
+      mutedTags: activeMuted,
     })
       .then((result) => {
         if (cancelled || reqId !== requestIdRef.current) return;
@@ -142,7 +162,7 @@ export default function PhotosScreen() {
         setPage(result.page);
         setHasMore(result.hasMore);
         setError(null);
-        setLoadedQuery(submittedQuery);
+        setLoadedKey(queryKey);
         flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
       })
       .catch((err) => {
@@ -158,7 +178,7 @@ export default function PhotosScreen() {
     return () => {
       cancelled = true;
     };
-  }, [submittedQuery]);
+  }, [submittedQuery, mutedKey, queryKey]);
 
   // Consume tag search jumped from Library's fullscreen photo viewer
   useEffect(() => {
@@ -206,13 +226,21 @@ export default function PhotosScreen() {
 
   const handleOpenPhoto = useCallback(
     (photo: PhotoItem) => {
-      const idx = photos.findIndex((p) => p.id === photo.id);
+      const idx = visiblePhotos.findIndex((p) => p.id === photo.id);
       if (idx === -1) return;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       setViewerState({ index: idx, session: lockSessionId, token: Date.now() });
     },
-    [photos, lockSessionId],
+    [visiblePhotos, lockSessionId],
   );
+
+  const handleSurpriseMe = useCallback(() => {
+    if (visiblePhotos.length === 0) return;
+    const idx = pickRandomIndex(visiblePhotos.length);
+    if (idx === -1) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setViewerState({ index: idx, session: lockSessionId, token: Date.now() });
+  }, [visiblePhotos.length, lockSessionId]);
 
   const handleSelectViewerTag = useCallback(
     (tag: string) => {
@@ -234,31 +262,51 @@ export default function PhotosScreen() {
 
       <View style={styles.header}>
         <Text style={styles.title}>Photos</Text>
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-            toggleGridColumns();
-          }}
-          hitSlop={4}
-          style={({ pressed }) => pressed && styles.pressed}
-          accessibilityRole="button"
-          accessibilityLabel={
-            gridColumns === 2 ? 'Switch to 3-column grid' : 'Switch to 2-column grid'
-          }
-        >
-          <LiquidGlassSurface
-            variant="regular"
-            interactive
-            borderRadius={radii.pill}
-            style={styles.headerBtn}
+        <View style={styles.headerActions}>
+          {visiblePhotos.length > 0 ? (
+            <Pressable
+              onPress={handleSurpriseMe}
+              hitSlop={4}
+              style={({ pressed }) => pressed && styles.pressed}
+              accessibilityRole="button"
+              accessibilityLabel="Surprise me random photo"
+            >
+              <LiquidGlassSurface
+                variant="regular"
+                interactive
+                borderRadius={radii.pill}
+                style={styles.headerBtn}
+              >
+                <Ionicons name="shuffle-outline" size={18} color={colors.textPrimary} />
+              </LiquidGlassSurface>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              toggleGridColumns();
+            }}
+            hitSlop={4}
+            style={({ pressed }) => pressed && styles.pressed}
+            accessibilityRole="button"
+            accessibilityLabel={
+              gridColumns === 2 ? 'Switch to 3-column grid' : 'Switch to 2-column grid'
+            }
           >
-            <Ionicons
-              name={gridColumns === 2 ? 'apps-outline' : 'grid-outline'}
-              size={18}
-              color={colors.textPrimary}
-            />
-          </LiquidGlassSurface>
-        </Pressable>
+            <LiquidGlassSurface
+              variant="regular"
+              interactive
+              borderRadius={radii.pill}
+              style={styles.headerBtn}
+            >
+              <Ionicons
+                name={gridColumns === 2 ? 'apps-outline' : 'grid-outline'}
+                size={18}
+                color={colors.textPrimary}
+              />
+            </LiquidGlassSurface>
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.searchBarWrap}>
@@ -350,7 +398,7 @@ export default function PhotosScreen() {
         <FlatList
           ref={flatListRef}
           key={`photos-cols-${gridColumns}`}
-          data={photos}
+          data={visiblePhotos}
           numColumns={gridColumns}
           keyExtractor={(item) => item.id}
           columnWrapperStyle={gridColumns === 3 ? styles.gridRowCompact : styles.gridRow}
@@ -385,7 +433,9 @@ export default function PhotosScreen() {
               <Ionicons name="images-outline" size={36} color={colors.textTertiary} />
               <Text style={styles.stateTitle}>No photos found</Text>
               <Text style={styles.stateText}>
-                Try another space-separated tag search or clear the filter.
+                {photos.length > 0 && visiblePhotos.length === 0
+                  ? 'All loaded photos matched your Muted Tags.'
+                  : 'Try another space-separated tag search or clear the filter.'}
               </Text>
             </View>
           }
@@ -401,7 +451,7 @@ export default function PhotosScreen() {
 
       <FullscreenPhotoViewer
         key={viewerState ? `viewer_${viewerState.token}` : 'viewer_closed'}
-        photos={photos}
+        photos={visiblePhotos}
         initialIndex={viewerState?.index ?? 0}
         visible={viewerState !== null}
         openedSession={viewerState?.session ?? -1}
@@ -429,6 +479,11 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     ...typography.title1,
     fontWeight: '800',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   headerBtn: {
     width: 40,

@@ -30,6 +30,7 @@ import {
   getDisplayProviderName,
   getDisplayTag,
 } from '@/services/privacy/kittenMode';
+import { filterMutedMediaItems } from '@/services/privacy/tagBlacklist';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
 import {
   getMediaKey,
@@ -59,6 +60,7 @@ export default function SearchScreen() {
   const toggleLayoutMode = useSettingsStore((s) => s.toggleLayoutMode);
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const kittenMode = useSettingsStore((s) => s.kittenMode);
+  const mutedTags = useSettingsStore((s) => s.mutedTags);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
   const contentPreference = useSettingsStore((s) => s.contentPreference);
   const setContentPreference = useSettingsStore((s) => s.setContentPreference);
@@ -101,6 +103,10 @@ export default function SearchScreen() {
   const hdOnly = hdState.base === hdOnlyDefault ? hdState.value : hdOnlyDefault;
 
   const [items, setItems] = useState<MediaItem[]>([]);
+  const visibleItems = useMemo(
+    () => filterMutedMediaItems(items, mutedTags),
+    [items, mutedTags],
+  );
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -530,7 +536,7 @@ export default function SearchScreen() {
       ) : (
         <FlatList
           key={layoutMode}
-          data={items}
+          data={visibleItems}
           numColumns={layoutMode === 'grid' ? 2 : 1}
           keyExtractor={(item) => getMediaKey(item.providerId, item.id)}
           columnWrapperStyle={layoutMode === 'grid' ? styles.gridRow : undefined}
@@ -566,7 +572,9 @@ export default function SearchScreen() {
             <View style={styles.centerEmpty}>
               <Ionicons name="search-outline" size={34} color={colors.textTertiary} />
               <Text style={styles.stateText}>
-                No results for “{submittedDisplayQuery || submittedQuery}”
+                {items.length > 0 && visibleItems.length === 0
+                  ? 'All matching videos were hidden by your Muted Tags.'
+                  : `No results for “${submittedDisplayQuery || submittedQuery}”`}
               </Text>
             </View>
           }

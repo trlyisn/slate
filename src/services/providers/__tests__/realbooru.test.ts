@@ -31,6 +31,18 @@ describe('buildRealbooruTagsQuery', () => {
       'portrait selfie -mp4 -video -webm',
     );
   });
+
+  it('appends muted tag exclusions, skips explicitly searched tags, and caps count', () => {
+    expect(
+      buildRealbooruTagsQuery('portrait', ['portrait', 'spam', '#noise']),
+    ).toBe('portrait -spam -noise -video -mp4 -webm');
+
+    const many = Array.from({ length: 15 }, (_, idx) => `tag_${idx}`);
+    const query = buildRealbooruTagsQuery('', many);
+    expect(query).toContain('-tag_0');
+    expect(query).toContain('-tag_9');
+    expect(query).not.toContain('-tag_10');
+  });
 });
 
 describe('normalizeRealbooruJsonPost', () => {
@@ -157,6 +169,36 @@ describe('fetchRealbooruPhotos', () => {
     expect(result.items[0].id).toBe('2001');
     expect(result.hasMore).toBe(true);
   });
+
+  it('filters muted tags client-side from API responses', async () => {
+    global.fetch = jest.fn(async () =>
+      new Response(
+        JSON.stringify([
+          {
+            id: 1,
+            directory: '01/02',
+            image: 'keep.jpg',
+            tags: 'sunny beach',
+          },
+          {
+            id: 2,
+            directory: '01/02',
+            image: 'drop.jpg',
+            tags: 'sunny spam',
+          },
+        ]),
+        { status: 200 },
+      ),
+    ) as unknown as typeof fetch;
+
+    const result = await fetchRealbooruPhotos({
+      page: 0,
+      limit: 30,
+      tags: 'sunny',
+      mutedTags: ['spam'],
+    });
+    expect(result.items.map((item) => item.id)).toEqual(['1']);
+  });
 });
 
 describe('getPhotoImageSource', () => {
@@ -204,5 +246,46 @@ describe('usePhotosStore', () => {
 
     expect(usePhotosStore.getState().toggleFavoritePhoto(sample)).toBe(false);
     expect(usePhotosStore.getState().favoritePhotos).toHaveLength(0);
+    expect(usePhotosStore.getState().photosById['99']).toBeUndefined();
+  });
+
+  it('manages photo collections, keeps photosById synced, and prunes unreferenced photos', () => {
+    const photo = {
+      id: '55',
+      imageUrl: 'https://realbooru.com/thumbnails/1/2/thumbnail_c.jpg',
+      thumbnailUrl: 'https://realbooru.com/thumbnails/1/2/thumbnail_c.jpg',
+      width: 800,
+      height: 1000,
+      tags: ['studio'],
+      source: 'realbooru' as const,
+    };
+
+    const col = usePhotosStore.getState().createPhotoCollection('Moodboard');
+    expect(col).not.toBeNull();
+    if (!col) return;
+
+    expect(usePhotosStore.getState().togglePhotoInCollection(col.id, photo)).toBe(true);
+    expect(usePhotosStore.getState().photoCollections[0].photoIds).toEqual(['55']);
+    expect(usePhotosStore.getState().photosById['55'].id).toBe('55');
+
+    usePhotosStore
+      .getState()
+      .updatePhotoImageUrl('55', 'https://realbooru.com/images/1/2/c.jpeg');
+    expect(usePhotosStore.getState().photosById['55'].imageUrl).toBe(
+      'https://realbooru.com/images/1/2/c.jpeg',
+    );
+
+    usePhotosStore.getState().renamePhotoCollection(col.id, 'Favorites');
+    expect(usePhotosStore.getState().photoCollections[0].name).toBe('Favorites');
+
+    usePhotosStore.getState().removePhotoFromCollection(col.id, '55');
+    expect(usePhotosStore.getState().photoCollections[0].photoIds).toEqual([]);
+    expect(usePhotosStore.getState().photosById['55']).toBeUndefined();
+
+    usePhotosStore.getState().togglePhotoInCollection(col.id, photo);
+    expect(usePhotosStore.getState().photosById['55']).toBeDefined();
+    usePhotosStore.getState().deletePhotoCollection(col.id);
+    expect(usePhotosStore.getState().photoCollections).toEqual([]);
+    expect(usePhotosStore.getState().photosById['55']).toBeUndefined();
   });
 });
