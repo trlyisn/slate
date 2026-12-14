@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -17,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CollectionSheet } from '@/components/CollectionSheet';
 import { HardenedWebView, type HardenedWebViewRef } from '@/components/HardenedWebView';
+import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { getCrossedMilestone, getShieldRank } from '@/services/easterEggs/shieldRanks';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
@@ -24,7 +24,7 @@ import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
-import { colors, radii, spacing, tabularNums } from '@/theme/tokens';
+import { colors, radii, spacing, tabularNums, typography } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
 const HUD_AUTO_HIDE_MS = 4000;
@@ -174,15 +174,18 @@ export default function PlayerScreen() {
 
       {resolving ? (
         <View style={styles.center}>
-          <ActivityIndicator size="small" color={colors.textSecondary} />
+          <ActivityIndicator size="small" color={accent.color} />
           <Text style={styles.stateText}>Preparing secure player…</Text>
         </View>
       ) : resolveError || !item ? (
         <View style={styles.center}>
-          <Ionicons name="alert-circle-outline" size={38} color={colors.textTertiary} />
+          <Ionicons name="alert-circle-outline" size={38} color={accent.color} />
           <Text style={styles.stateText}>{resolveError ?? 'Missing media item.'}</Text>
-          <Pressable style={styles.backFallbackBtn} onPress={() => router.back()}>
-            <Text style={styles.backFallbackText}>Go Back</Text>
+          <Pressable
+            style={[styles.backFallbackBtn, { backgroundColor: accent.color }]}
+            onPress={() => router.back()}
+          >
+            <Text style={[styles.backFallbackText, { color: accent.onAccent }]}>Go Back</Text>
           </Pressable>
         </View>
       ) : (
@@ -208,7 +211,13 @@ export default function PlayerScreen() {
       >
         {hudVisible ? (
           <Animated.View style={[styles.hudBarWrap, { opacity: hudOpacity }]}>
-            <BlurView intensity={65} tint="dark" style={styles.hudBar}>
+            <LiquidGlassSurface
+              variant="clear"
+              interactive
+              borderRadius={radii.pill}
+              borderColor={accent.glassRim}
+              style={styles.hudBar}
+            >
               <Pressable
                 onPress={() => router.back()}
                 style={({ pressed }) => [styles.hudBtn, pressed && styles.hudBtnPressed]}
@@ -238,7 +247,11 @@ export default function PlayerScreen() {
                       toggleBookmark(item);
                       scheduleHide();
                     }}
-                    style={({ pressed }) => [styles.hudBtn, pressed && styles.hudBtnPressed]}
+                    style={({ pressed }) => [
+                      styles.hudBtn,
+                      isBookmarked && { backgroundColor: accent.tint },
+                      pressed && styles.hudBtnPressed,
+                    ]}
                     accessibilityLabel={isBookmarked ? 'Remove bookmark' : 'Bookmark video'}
                   >
                     <Ionicons
@@ -271,30 +284,44 @@ export default function PlayerScreen() {
               >
                 <Ionicons name="refresh" size={18} color={colors.textPrimary} />
               </Pressable>
-            </BlurView>
+            </LiquidGlassSurface>
           </Animated.View>
         ) : (
           <Pressable
             onPress={handleRevealHud}
-            style={({ pressed }) => [styles.recallPill, pressed && styles.hudBtnPressed]}
+            style={({ pressed }) => pressed && styles.hudBtnPressed}
             accessibilityRole="button"
             accessibilityLabel="Show player controls"
           >
-            <BlurView intensity={55} tint="dark" style={styles.recallBlur}>
+            <LiquidGlassSurface
+              variant="clear"
+              interactive
+              borderRadius={radii.pill}
+              borderColor={accent.glassRim}
+              style={styles.recallBlur}
+            >
               <Ionicons name="shield-checkmark" size={12} color={colors.success} />
               <Text style={styles.recallText}>Controls</Text>
-            </BlurView>
+            </LiquidGlassSurface>
           </Pressable>
         )}
       </View>
 
       {milestoneToast ? (
         <View
-          style={[styles.milestonePill, { bottom: Math.max(insets.bottom, 16) + 18 }]}
+          style={[styles.milestoneWrap, { bottom: Math.max(insets.bottom, 16) + 18 }]}
           pointerEvents="none"
         >
-          <Ionicons name="shield-checkmark" size={14} color={colors.success} />
-          <Text style={styles.milestoneText}>{milestoneToast}</Text>
+          <LiquidGlassSurface
+            variant="regular"
+            borderRadius={radii.pill}
+            borderColor={colors.success}
+            tintColor={colors.successTint}
+            style={styles.milestonePill}
+          >
+            <Ionicons name="shield-checkmark" size={14} color={colors.success} />
+            <Text style={styles.milestoneText}>{milestoneToast}</Text>
+          </LiquidGlassSurface>
         </View>
       ) : null}
 
@@ -347,23 +374,18 @@ const styles = StyleSheet.create({
   },
   hudBarWrap: {
     width: '100%',
-    borderRadius: radii.pill,
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.16)',
   },
   hudBar: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 6,
-    height: 46,
+    height: 48,
     gap: 4,
-    backgroundColor: 'rgba(12, 12, 14, 0.72)',
   },
   hudBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -373,7 +395,7 @@ const styles = StyleSheet.create({
   hudTitle: {
     flex: 1,
     color: colors.textPrimary,
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '600',
     paddingHorizontal: 4,
   },
@@ -388,45 +410,36 @@ const styles = StyleSheet.create({
   },
   shieldCount: {
     color: colors.success,
-    fontSize: 12,
+    ...typography.caption1,
     fontWeight: '700',
     ...tabularNums,
-  },
-  recallPill: {
-    borderRadius: radii.pill,
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.18)',
   },
   recallBlur: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 12,
-    height: 28,
-    backgroundColor: 'rgba(12, 12, 14, 0.6)',
+    paddingHorizontal: 14,
+    height: 32,
   },
   recallText: {
     color: colors.textPrimary,
-    fontSize: 12,
+    ...typography.caption1,
     fontWeight: '600',
   },
-  milestonePill: {
+  milestoneWrap: {
     position: 'absolute',
     alignSelf: 'center',
+  },
+  milestonePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: spacing.lg,
-    height: 36,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(12, 18, 14, 0.92)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(48, 209, 88, 0.4)',
+    height: 38,
   },
   milestoneText: {
     color: colors.textPrimary,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '600',
   },
 });

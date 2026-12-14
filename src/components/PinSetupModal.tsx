@@ -3,9 +3,11 @@ import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { setDecoyPin, setPin } from '@/services/security/pin';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
-import { colors, MIN_TOUCH_TARGET, radii, spacing } from '@/theme/tokens';
+import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
 interface PinSetupModalProps {
@@ -139,6 +141,7 @@ export function PinSetupModal({
       onRequestClose={handleClose}
     >
       <View style={styles.container}>
+        <AmbientBackdrop height={320} />
         <View style={styles.header}>
           <Pressable onPress={handleClose} style={styles.cancelBtn}>
             <Text style={[styles.cancelText, { color: accent.color }]}>Cancel</Text>
@@ -152,12 +155,22 @@ export function PinSetupModal({
           </Text>
 
           <View style={styles.dotsRow}>
-            {[0, 1, 2, 3].map((idx) => (
-              <View
-                key={idx}
-                style={[styles.dot, idx < current.length && styles.dotFilled]}
-              />
-            ))}
+            {[0, 1, 2, 3].map((idx) => {
+              const filled = idx < current.length;
+              return (
+                <View
+                  key={idx}
+                  style={[
+                    styles.dot,
+                    { borderColor: accent.borderStrong },
+                    filled && {
+                      backgroundColor: accent.color,
+                      borderColor: accent.color,
+                    },
+                  ]}
+                />
+              );
+            })}
           </View>
         </View>
 
@@ -189,6 +202,13 @@ export function PinSetupModal({
                     style={({ pressed }) => [styles.keyBtn, pressed && styles.keyBtnPressed]}
                     onPress={() => handleDigit(key)}
                   >
+                    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                      <LiquidGlassSurface
+                        variant="regular"
+                        borderRadius={KEY_SIZE / 2}
+                        style={StyleSheet.absoluteFill}
+                      />
+                    </View>
                     <Text style={styles.keyText}>{key}</Text>
                   </Pressable>
                 );
@@ -223,9 +243,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   cancelText: {
-    color: colors.accent,
-    fontSize: 16,
-    fontWeight: '500',
+    ...typography.callout,
+    fontWeight: '600',
   },
   top: {
     alignItems: 'center',
@@ -233,12 +252,11 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 22,
-    fontWeight: '700',
+    ...typography.title2,
   },
   subtitle: {
     color: colors.textSecondary,
-    fontSize: 13,
+    ...typography.footnote,
     textAlign: 'center',
     marginTop: spacing.xs,
     minHeight: 36,
@@ -257,11 +275,6 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 1.5,
-    borderColor: colors.textSecondary,
-  },
-  dotFilled: {
-    backgroundColor: colors.textPrimary,
-    borderColor: colors.textPrimary,
   },
   keypad: {
     gap: 16,
@@ -275,12 +288,12 @@ const styles = StyleSheet.create({
     width: KEY_SIZE,
     height: KEY_SIZE,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   keyBtnPressed: {
-    backgroundColor: colors.surfacePressed,
+    opacity: 0.72,
+    transform: [{ scale: 0.96 }],
   },
   spacer: {
     width: KEY_SIZE,

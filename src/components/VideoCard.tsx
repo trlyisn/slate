@@ -7,7 +7,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getProvider } from '@/services/providers/registry';
 import type { MediaItem } from '@/services/providers/types';
 import type { LayoutMode } from '@/store/useSettingsStore';
-import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
+import {
+  colors,
+  MIN_TOUCH_TARGET,
+  radii,
+  spacing,
+  tabularNums,
+  typography,
+} from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 import { formatCount } from '@/utils/format';
 import { getThumbnailImageSource } from '@/utils/imageSource';
@@ -116,7 +123,14 @@ export const VideoCard = React.memo(function VideoCard({
   if (mode === 'grid') {
     return (
       <Pressable
-        style={({ pressed }) => [styles.gridCard, pressed && !previewActive && styles.pressed]}
+        style={({ pressed }) => [
+          styles.gridCard,
+          {
+            backgroundColor: accent.surfaceTint,
+            borderColor: accent.borderSubtle,
+          },
+          pressed && !previewActive && styles.pressed,
+        ]}
         onPress={handlePress}
         onLongPress={handleLongPress}
         onPressOut={handlePressOut}
@@ -124,7 +138,12 @@ export const VideoCard = React.memo(function VideoCard({
         accessibilityRole="button"
         accessibilityLabel={item.title}
       >
-        <View style={styles.gridThumbWrap}>
+        <View
+          style={[
+            styles.gridThumbWrap,
+            { backgroundColor: accent.surfaceElevatedTint },
+          ]}
+        >
           {activeThumbUri ? (
             <Image
               source={getThumbnailImageSource(activeThumbUri, item.providerId)}
@@ -134,7 +153,12 @@ export const VideoCard = React.memo(function VideoCard({
               cachePolicy="memory-disk"
             />
           ) : (
-            <View style={styles.thumbPlaceholder}>
+            <View
+              style={[
+                styles.thumbPlaceholder,
+                { backgroundColor: accent.surfaceElevatedTint },
+              ]}
+            >
               <Ionicons name="film-outline" size={24} color={colors.textTertiary} />
             </View>
           )}
@@ -146,13 +170,25 @@ export const VideoCard = React.memo(function VideoCard({
             ) : (
               <>
                 {item.qualityBadge ? (
-                  <View style={styles.qualityPillSmall}>
+                  <View
+                    style={[
+                      styles.qualityPillSmall,
+                      { borderColor: accent.borderSubtle },
+                    ]}
+                  >
                     <Text style={styles.qualityTextSmall}>{item.qualityBadge}</Text>
                   </View>
                 ) : null}
                 {showProviderBadge ? (
-                  <View style={styles.providerPillSmall}>
-                    <Text style={styles.providerPillTextSmall}>{providerName}</Text>
+                  <View
+                    style={[
+                      styles.providerPillSmall,
+                      { borderColor: accent.borderSubtle },
+                    ]}
+                  >
+                    <Text style={[styles.providerPillTextSmall, { color: accent.color }]}>
+                      {providerName}
+                    </Text>
                   </View>
                 ) : null}
               </>
@@ -161,7 +197,13 @@ export const VideoCard = React.memo(function VideoCard({
           <Pressable
             onPress={handleBookmark}
             hitSlop={6}
-            style={styles.gridBookmarkBtn}
+            style={[
+              styles.gridBookmarkBtn,
+              bookmarked && {
+                backgroundColor: accent.tintStrong,
+                borderColor: accent.borderStrong,
+              },
+            ]}
             accessibilityRole="button"
             accessibilityLabel={bookmarked ? 'Remove bookmark' : 'Save bookmark'}
           >
@@ -207,7 +249,14 @@ export const VideoCard = React.memo(function VideoCard({
 
   return (
     <Pressable
-      style={({ pressed }) => [styles.singleCard, pressed && !previewActive && styles.pressed]}
+      style={({ pressed }) => [
+        styles.singleCard,
+        {
+          backgroundColor: accent.surfaceTint,
+          borderColor: accent.borderSubtle,
+        },
+        pressed && !previewActive && styles.pressed,
+      ]}
       onPress={handlePress}
       onLongPress={handleLongPress}
       onPressOut={handlePressOut}
@@ -215,7 +264,12 @@ export const VideoCard = React.memo(function VideoCard({
       accessibilityRole="button"
       accessibilityLabel={item.title}
     >
-      <View style={styles.singleThumbWrap}>
+      <View
+        style={[
+          styles.singleThumbWrap,
+          { backgroundColor: accent.surfaceElevatedTint },
+        ]}
+      >
         {activeThumbUri ? (
           <Image
             source={getThumbnailImageSource(activeThumbUri, item.providerId)}
@@ -225,7 +279,12 @@ export const VideoCard = React.memo(function VideoCard({
             cachePolicy="memory-disk"
           />
         ) : (
-          <View style={styles.thumbPlaceholder}>
+          <View
+            style={[
+              styles.thumbPlaceholder,
+              { backgroundColor: accent.surfaceElevatedTint },
+            ]}
+          >
             <Ionicons name="film-outline" size={32} color={colors.textTertiary} />
           </View>
         )}
@@ -237,13 +296,15 @@ export const VideoCard = React.memo(function VideoCard({
           ) : (
             <>
               {item.qualityBadge ? (
-                <View style={styles.qualityPill}>
+                <View style={[styles.qualityPill, { borderColor: accent.borderSubtle }]}>
                   <Text style={styles.qualityText}>{item.qualityBadge}</Text>
                 </View>
               ) : null}
               {showProviderBadge ? (
-                <View style={styles.providerPill}>
-                  <Text style={styles.providerPillText}>{providerName}</Text>
+                <View style={[styles.providerPill, { borderColor: accent.borderSubtle }]}>
+                  <Text style={[styles.providerPillText, { color: accent.color }]}>
+                    {providerName}
+                  </Text>
                 </View>
               ) : null}
             </>
@@ -276,7 +337,7 @@ export const VideoCard = React.memo(function VideoCard({
             {item.title}
           </Text>
           <View style={styles.metaRow}>
-            <Text style={styles.metaProvider}>{providerName}</Text>
+            <Text style={[styles.metaProvider, { color: accent.color }]}>{providerName}</Text>
             {item.rating !== undefined ? (
               <>
                 <Text style={styles.metaDot}>·</Text>
@@ -296,7 +357,11 @@ export const VideoCard = React.memo(function VideoCard({
         <View style={styles.actionsCol}>
           <Pressable
             onPress={handleBookmark}
-            style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
+            style={({ pressed }) => [
+              styles.iconBtn,
+              bookmarked && { backgroundColor: accent.tint },
+              pressed && styles.iconBtnPressed,
+            ]}
             accessibilityRole="button"
             accessibilityLabel={bookmarked ? 'Remove bookmark' : 'Save bookmark'}
           >
@@ -325,17 +390,14 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   singleCard: {
-    backgroundColor: colors.surface,
     borderRadius: radii.lg,
     overflow: 'hidden',
     marginBottom: spacing.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   singleThumbWrap: {
     width: '100%',
     aspectRatio: 16 / 9,
-    backgroundColor: colors.surfaceElevated,
   },
   thumbImage: {
     width: '100%',
@@ -345,7 +407,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceElevated,
   },
   topLeftRowSingle: {
     position: 'absolute',
@@ -364,24 +425,24 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   qualityPill: {
-    backgroundColor: colors.badgeDark,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: radii.xs,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.18)',
   },
   qualityText: {
     color: colors.textPrimary,
-    fontSize: 11,
+    ...typography.caption2,
     fontWeight: '700',
     letterSpacing: 0.3,
   },
   qualityPillSmall: {
-    backgroundColor: colors.badgeDark,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 5,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   qualityTextSmall: {
     color: colors.textPrimary,
@@ -389,26 +450,24 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   providerPill: {
-    backgroundColor: colors.badgeDark,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: radii.xs,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.18)',
   },
   providerPillText: {
-    color: colors.textSecondary,
-    fontSize: 10,
+    ...typography.caption2,
     fontWeight: '700',
   },
   providerPillSmall: {
-    backgroundColor: colors.badgeDark,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 5,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   providerPillTextSmall: {
-    color: colors.textSecondary,
     fontSize: 9,
     fontWeight: '700',
   },
@@ -486,9 +545,8 @@ const styles = StyleSheet.create({
   },
   singleTitle: {
     color: colors.textPrimary,
-    fontSize: 15,
+    ...typography.subhead,
     fontWeight: '600',
-    lineHeight: 20,
     marginBottom: 4,
   },
   metaRow: {
@@ -498,22 +556,22 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   metaProvider: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
+    ...typography.caption1,
+    fontWeight: '700',
   },
   metaDot: {
     color: colors.textTertiary,
-    fontSize: 12,
+    ...typography.caption1,
   },
   metaText: {
     color: colors.textSecondary,
-    fontSize: 12,
+    ...typography.caption1,
     ...tabularNums,
   },
   actionsCol: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 2,
   },
   iconBtn: {
     width: MIN_TOUCH_TARGET,
@@ -527,17 +585,14 @@ const styles = StyleSheet.create({
   },
   gridCard: {
     flex: 1,
-    backgroundColor: colors.surface,
     borderRadius: radii.md,
     overflow: 'hidden',
     marginBottom: spacing.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   gridThumbWrap: {
     width: '100%',
     aspectRatio: 16 / 9,
-    backgroundColor: colors.surfaceElevated,
   },
   gridBookmarkBtn: {
     position: 'absolute',
@@ -546,7 +601,9 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: colors.badgeDark,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -555,11 +612,10 @@ const styles = StyleSheet.create({
   },
   gridTitle: {
     color: colors.textPrimary,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '600',
-    lineHeight: 17,
     marginBottom: 4,
-    minHeight: 34,
+    minHeight: 36,
   },
   metaRowCompact: {
     flexDirection: 'row',
@@ -568,7 +624,7 @@ const styles = StyleSheet.create({
   },
   metaTextSmall: {
     color: colors.textSecondary,
-    fontSize: 11,
+    ...typography.caption2,
     ...tabularNums,
   },
 });

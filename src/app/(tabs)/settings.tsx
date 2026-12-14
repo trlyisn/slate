@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useRef, useState } from 'react';
 import {
   Alert,
@@ -13,7 +14,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { BackupModal } from '@/components/BackupModal';
+import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { PinSetupModal } from '@/components/PinSetupModal';
 import { VaultTelemetryModal } from '@/components/VaultTelemetryModal';
 import { getShieldRank } from '@/services/easterEggs/shieldRanks';
@@ -29,8 +32,16 @@ import { useLibraryStore } from '@/store/useLibraryStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { getAvailableAccentThemes } from '@/theme/accents';
-import { colors, radii, spacing, tabularNums } from '@/theme/tokens';
+import {
+  colors,
+  radii,
+  spacing,
+  TAB_BAR_CLEARANCE,
+  tabularNums,
+  typography,
+} from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
+import { DEFAULT_APP_VERSION, formatAppVersionDisplay } from '@/utils/appVersion';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -83,7 +94,9 @@ export default function SettingsScreen() {
   const accentOptions = getAvailableAccentThemes(phosphorThemeUnlocked);
   const shieldRank = getShieldRank(lifetimeBlockedCount);
   const appName = Constants.expoConfig?.name ?? 'Slate';
-  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const appVersion = Constants.expoConfig?.version ?? DEFAULT_APP_VERSION;
+  const buildNumber = Constants.expoConfig?.ios?.buildNumber;
+  const formattedVersion = formatAppVersionDisplay(appVersion, buildNumber);
   const bundleId = Constants.expoConfig?.ios?.bundleIdentifier ?? 'com.personal.slate';
 
   const handleToggleLock = async (next: boolean) => {
@@ -161,12 +174,22 @@ export default function SettingsScreen() {
     );
   };
 
+  const groupStyle = [
+    styles.group,
+    {
+      backgroundColor: accent.surfaceTint,
+      borderColor: accent.borderSubtle,
+    },
+  ];
+  const sepStyle = [styles.separator, { backgroundColor: accent.borderSubtle }];
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
+      <AmbientBackdrop />
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: insets.bottom + 96 },
+          { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE + 12 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -174,7 +197,40 @@ export default function SettingsScreen() {
 
         {/* Appearance */}
         <Text style={styles.sectionHeader}>Appearance</Text>
-        <View style={styles.group}>
+        <View style={groupStyle}>
+          <View style={styles.previewWrap}>
+            <LinearGradient
+              colors={[...accent.ambientGradient]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[
+                styles.themePreview,
+                {
+                  backgroundColor: accent.surfaceElevatedTint,
+                  borderColor: accent.borderSubtle,
+                },
+              ]}
+            >
+              <View style={styles.previewLeft}>
+                <View style={[styles.previewSwatch, { backgroundColor: accent.color }]} />
+                <View>
+                  <Text style={styles.previewTitle}>{accent.label}</Text>
+                  <Text style={styles.previewSub}>Rich Tinted OLED · Liquid Glass</Text>
+                </View>
+              </View>
+              <LiquidGlassSurface
+                variant="regular"
+                borderRadius={radii.pill}
+                borderColor={accent.borderStrong}
+                style={styles.previewBadge}
+              >
+                <Text style={[styles.previewBadgeText, { color: accent.color }]}>Active</Text>
+              </LiquidGlassSurface>
+            </LinearGradient>
+          </View>
+
+          <View style={sepStyle} />
+
           <View style={styles.stackedRow}>
             <Text style={styles.rowLabel}>Accent Theme</Text>
             <View style={styles.accentGrid}>
@@ -185,7 +241,10 @@ export default function SettingsScreen() {
                     key={opt.id}
                     style={[
                       styles.accentPill,
-                      active && { borderColor: opt.color, backgroundColor: opt.tint },
+                      {
+                        backgroundColor: active ? opt.tintStrong : opt.surfaceElevatedTint,
+                        borderColor: active ? opt.color : opt.borderSubtle,
+                      },
                     ]}
                     onPress={() => {
                       Haptics.selectionAsync().catch(() => {});
@@ -210,10 +269,12 @@ export default function SettingsScreen() {
 
         {/* Privacy & Security */}
         <Text style={styles.sectionHeader}>Privacy & Security</Text>
-        <View style={styles.group}>
+        <View style={groupStyle}>
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Ionicons name="lock-closed" size={18} color={accent.color} />
+              <View style={[styles.iconBadge, { backgroundColor: accent.tint }]}>
+                <Ionicons name="lock-closed" size={16} color={accent.color} />
+              </View>
               <Text style={styles.rowLabel}>App Lock (PIN / Face ID)</Text>
             </View>
             <Switch
@@ -223,11 +284,13 @@ export default function SettingsScreen() {
             />
           </View>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Ionicons name="scan-outline" size={18} color={colors.textSecondary} />
+              <View style={[styles.iconBadge, { backgroundColor: accent.tint }]}>
+                <Ionicons name="scan-outline" size={16} color={accent.color} />
+              </View>
               <Text style={[styles.rowLabel, !lockEnabled && styles.disabledText]}>
                 Face ID / Touch ID
               </Text>
@@ -240,14 +303,19 @@ export default function SettingsScreen() {
             />
           </View>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <Pressable
-            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: accent.surfaceElevatedTint },
+            ]}
             onPress={() => setPinModal({ mode: 'change', session: lockSessionId })}
           >
             <View style={styles.rowLeft}>
-              <Ionicons name="keypad-outline" size={18} color={colors.textSecondary} />
+              <View style={[styles.iconBadge, { backgroundColor: accent.tint }]}>
+                <Ionicons name="keypad-outline" size={16} color={accent.color} />
+              </View>
               <Text style={styles.rowLabel}>
                 {lockEnabled ? 'Change 4-Digit PIN' : 'Set 4-Digit PIN'}
               </Text>
@@ -255,11 +323,13 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
           </Pressable>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Ionicons name="calculator-outline" size={18} color={colors.textSecondary} />
+              <View style={[styles.iconBadge, { backgroundColor: accent.tint }]}>
+                <Ionicons name="calculator-outline" size={16} color={accent.color} />
+              </View>
               <View style={styles.flexOne}>
                 <Text style={[styles.rowLabel, !lockEnabled && styles.disabledText]}>
                   Decoy PIN (Boss Mode)
@@ -279,13 +349,18 @@ export default function SettingsScreen() {
 
           {decoyPinEnabled && lockEnabled ? (
             <>
-              <View style={styles.separator} />
+              <View style={sepStyle} />
               <Pressable
-                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                style={({ pressed }) => [
+                  styles.row,
+                  pressed && { backgroundColor: accent.surfaceElevatedTint },
+                ]}
                 onPress={() => setPinModal({ mode: 'decoy', session: lockSessionId })}
               >
                 <View style={styles.rowLeft}>
-                  <Ionicons name="key-outline" size={18} color={colors.textSecondary} />
+                  <View style={[styles.iconBadge, { backgroundColor: accent.tint }]}>
+                    <Ionicons name="key-outline" size={16} color={accent.color} />
+                  </View>
                   <Text style={styles.rowLabel}>Change Decoy PIN</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
@@ -293,7 +368,7 @@ export default function SettingsScreen() {
             </>
           ) : null}
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <View style={styles.stackedRow}>
             <Text style={styles.rowLabel}>Re-lock Timer</Text>
@@ -305,7 +380,10 @@ export default function SettingsScreen() {
                     key={opt.value}
                     style={[
                       styles.optionPill,
-                      active && { backgroundColor: accent.color, borderColor: accent.color },
+                      {
+                        backgroundColor: active ? accent.color : accent.surfaceElevatedTint,
+                        borderColor: active ? accent.color : accent.borderSubtle,
+                      },
                     ]}
                     onPress={() => {
                       Haptics.selectionAsync().catch(() => {});
@@ -315,7 +393,7 @@ export default function SettingsScreen() {
                     <Text
                       style={[
                         styles.optionPillText,
-                        active && { color: accent.onAccent },
+                        active && { color: accent.onAccent, fontWeight: '700' },
                       ]}
                     >
                       {opt.label}
@@ -326,11 +404,13 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Ionicons name="eye-off" size={18} color={colors.incognito} />
+              <View style={[styles.iconBadge, { backgroundColor: colors.incognitoTint }]}>
+                <Ionicons name="eye-off" size={16} color={colors.incognito} />
+              </View>
               <Text style={styles.rowLabel}>Incognito Mode</Text>
             </View>
             <Switch
@@ -340,11 +420,13 @@ export default function SettingsScreen() {
             />
           </View>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Ionicons name="shield-checkmark" size={18} color={colors.success} />
+              <View style={[styles.iconBadge, { backgroundColor: colors.successTint }]}>
+                <Ionicons name="shield-checkmark" size={16} color={colors.success} />
+              </View>
               <Text style={styles.rowLabel}>App Switcher Blur Shield</Text>
             </View>
             <Switch
@@ -361,10 +443,12 @@ export default function SettingsScreen() {
 
         {/* Playback & Shield */}
         <Text style={styles.sectionHeader}>Playback & Shield</Text>
-        <View style={styles.group}>
+        <View style={groupStyle}>
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <Ionicons name="shield" size={18} color={colors.success} />
+              <View style={[styles.iconBadge, { backgroundColor: colors.successTint }]}>
+                <Ionicons name="shield" size={16} color={colors.success} />
+              </View>
               <View style={styles.flexOne}>
                 <Text style={styles.rowLabel}>Native Content Blocker</Text>
                 <Text style={styles.rowSub}>
@@ -379,14 +463,16 @@ export default function SettingsScreen() {
             />
           </View>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Blocked Popups & Overlays</Text>
-            <Text style={styles.rowValue}>{lifetimeBlockedCount}</Text>
+            <Text style={[styles.rowValue, { color: accent.color, fontWeight: '600' }]}>
+              {lifetimeBlockedCount}
+            </Text>
           </View>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Shield Rank</Text>
@@ -395,7 +481,7 @@ export default function SettingsScreen() {
             </Text>
           </View>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Default HD Only</Text>
@@ -406,7 +492,7 @@ export default function SettingsScreen() {
             />
           </View>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <View style={styles.stackedRow}>
             <Text style={styles.rowLabel}>Content Filter</Text>
@@ -419,7 +505,10 @@ export default function SettingsScreen() {
                     key={opt.value}
                     style={[
                       styles.filterPill,
-                      active && { backgroundColor: accent.color, borderColor: accent.color },
+                      {
+                        backgroundColor: active ? accent.color : accent.surfaceElevatedTint,
+                        borderColor: active ? accent.color : accent.borderSubtle,
+                      },
                     ]}
                     onPress={() => {
                       Haptics.selectionAsync().catch(() => {});
@@ -429,7 +518,7 @@ export default function SettingsScreen() {
                     <Text
                       style={[
                         styles.optionPillText,
-                        active && { color: accent.onAccent },
+                        active && { color: accent.onAccent, fontWeight: '700' },
                       ]}
                     >
                       {opt.label}
@@ -443,46 +532,76 @@ export default function SettingsScreen() {
 
         {/* Providers */}
         <Text style={styles.sectionHeader}>Providers</Text>
-        <View style={styles.group}>
-          {providers.map((provider, idx) => (
-            <React.Fragment key={provider.id}>
-              {idx > 0 ? <View style={styles.separator} /> : null}
-              <View style={styles.row}>
-                <View style={styles.rowLeft}>
-                  <View style={styles.statusDot} />
-                  <View style={styles.flexOne}>
-                    <Text style={styles.rowLabel}>{provider.name}</Text>
-                    <Text style={styles.rowSub}>{provider.description}</Text>
+        <View style={groupStyle}>
+          {providers.map((provider, idx) => {
+            const isActive = activeProviderId === 'all' || provider.id === activeProviderId;
+            return (
+              <React.Fragment key={provider.id}>
+                {idx > 0 ? <View style={sepStyle} /> : null}
+                <View style={styles.row}>
+                  <View style={styles.rowLeft}>
+                    <View
+                      style={[
+                        styles.statusDot,
+                        { backgroundColor: isActive ? colors.success : colors.textTertiary },
+                      ]}
+                    />
+                    <View style={styles.flexOne}>
+                      <Text style={styles.rowLabel}>{provider.name}</Text>
+                      <Text style={styles.rowSub}>{provider.description}</Text>
+                    </View>
+                  </View>
+                  <View
+                    style={[
+                      styles.providerBadge,
+                      isActive
+                        ? { backgroundColor: accent.tint, borderColor: accent.borderSubtle }
+                        : { backgroundColor: accent.surfaceElevatedTint, borderColor: colors.hairline },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.providerBadgeText,
+                        { color: isActive ? accent.color : colors.textSecondary },
+                      ]}
+                    >
+                      {isActive ? 'Active' : 'Ready'}
+                    </Text>
                   </View>
                 </View>
-                <Text style={styles.rowValue}>
-                  {activeProviderId === 'all' || provider.id === activeProviderId
-                    ? 'Active'
-                    : 'Ready'}
-                </Text>
-              </View>
-            </React.Fragment>
-          ))}
+              </React.Fragment>
+            );
+          })}
         </View>
 
         {/* Data & Storage */}
         <Text style={styles.sectionHeader}>Data & Storage</Text>
-        <View style={styles.group}>
+        <View style={groupStyle}>
           <Pressable
-            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: accent.surfaceElevatedTint },
+            ]}
             onPress={() => setBackupSession(lockSessionId)}
           >
             <View style={styles.rowLeft}>
-              <Ionicons name="archive-outline" size={18} color={accent.color} />
+              <View style={[styles.iconBadge, { backgroundColor: accent.tint }]}>
+                <Ionicons name="archive-outline" size={16} color={accent.color} />
+              </View>
               <Text style={styles.rowLabel}>Export / Import Backup (JSON)</Text>
             </View>
-            <Text style={styles.rowValue}>{bookmarksCount}</Text>
+            <Text style={[styles.rowValue, { color: accent.color, fontWeight: '600' }]}>
+              {bookmarksCount}
+            </Text>
           </Pressable>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <Pressable
-            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: accent.surfaceElevatedTint },
+            ]}
             onPress={() => {
               Alert.alert('Clear Watch History', 'Delete all local watch history?', [
                 { text: 'Cancel', style: 'cancel' },
@@ -494,10 +613,13 @@ export default function SettingsScreen() {
             <Text style={styles.rowValue}>{historyCount}</Text>
           </Pressable>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <Pressable
-            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: accent.surfaceElevatedTint },
+            ]}
             onPress={() => {
               Alert.alert('Clear Recent Searches', 'Delete all saved search queries?', [
                 { text: 'Cancel', style: 'cancel' },
@@ -509,10 +631,13 @@ export default function SettingsScreen() {
             <Text style={styles.rowValue}>{searchesCount}</Text>
           </Pressable>
 
-          <View style={styles.separator} />
+          <View style={sepStyle} />
 
           <Pressable
-            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: accent.surfaceElevatedTint },
+            ]}
             onPress={handleClearAll}
           >
             <Text style={styles.destructiveText}>Clear All Local Data</Text>
@@ -521,20 +646,23 @@ export default function SettingsScreen() {
 
         {/* About */}
         <Text style={styles.sectionHeader}>About</Text>
-        <View style={styles.group}>
+        <View style={groupStyle}>
           <View style={styles.row}>
             <Text style={styles.rowLabel}>App</Text>
             <Text style={styles.rowValue}>{appName}</Text>
           </View>
-          <View style={styles.separator} />
+          <View style={sepStyle} />
           <Pressable
-            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: accent.surfaceElevatedTint },
+            ]}
             onPress={handleVersionTap}
           >
             <Text style={styles.rowLabel}>Version</Text>
-            <Text style={styles.rowValue}>{versionHint ?? appVersion}</Text>
+            <Text style={styles.rowValue}>{versionHint ?? formattedVersion}</Text>
           </Pressable>
-          <View style={styles.separator} />
+          <View style={sepStyle} />
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Bundle ID</Text>
             <Text style={styles.rowValueSmall}>{bundleId}</Text>
@@ -589,14 +717,12 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     color: colors.textPrimary,
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    marginBottom: spacing.md,
+    ...typography.largeTitle,
+    marginBottom: spacing.sm,
   },
   sectionHeader: {
     color: colors.textSecondary,
-    fontSize: 12,
+    ...typography.footnote,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
@@ -605,17 +731,52 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   group: {
-    borderRadius: radii.lg,
-    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.xl,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
+  },
+  previewWrap: {
+    padding: spacing.md,
+  },
+  themePreview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  previewLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  previewSwatch: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+  },
+  previewTitle: {
+    color: colors.textPrimary,
+    ...typography.headline,
+  },
+  previewSub: {
+    color: colors.textSecondary,
+    ...typography.caption1,
+  },
+  previewBadge: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+  },
+  previewBadgeText: {
+    ...typography.caption1,
+    fontWeight: '700',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 50,
+    minHeight: 52,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     gap: spacing.md,
@@ -625,8 +786,12 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     gap: spacing.sm,
   },
-  rowPressed: {
-    backgroundColor: colors.surfacePressed,
+  iconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   rowLeft: {
     flexDirection: 'row',
@@ -636,12 +801,12 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     color: colors.textPrimary,
-    fontSize: 15,
+    ...typography.subhead,
     fontWeight: '500',
   },
   rowSub: {
     color: colors.textSecondary,
-    fontSize: 12,
+    ...typography.caption1,
     marginTop: 2,
   },
   disabledText: {
@@ -649,16 +814,15 @@ const styles = StyleSheet.create({
   },
   rowValue: {
     color: colors.textSecondary,
-    fontSize: 15,
+    ...typography.subhead,
     ...tabularNums,
   },
   rowValueSmall: {
     color: colors.textSecondary,
-    fontSize: 13,
+    ...typography.footnote,
   },
   separator: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.hairline,
     marginLeft: spacing.lg,
   },
   accentGrid: {
@@ -674,9 +838,7 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
-    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.hairline,
   },
   accentDot: {
     width: 10,
@@ -685,7 +847,7 @@ const styles = StyleSheet.create({
   },
   accentPillText: {
     color: colors.textSecondary,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '600',
   },
   pillGroup: {
@@ -704,42 +866,46 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: spacing.md,
     borderRadius: radii.sm,
-    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
   optionPill: {
     flex: 1,
-    height: 34,
+    height: 36,
     borderRadius: radii.sm,
-    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
   optionPillText: {
     color: colors.textSecondary,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '600',
   },
   statusDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.success,
+  },
+  providerBadge: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  providerBadgeText: {
+    ...typography.caption1,
+    fontWeight: '700',
   },
   destructiveText: {
     color: colors.destructive,
-    fontSize: 15,
+    ...typography.subhead,
     fontWeight: '600',
   },
   footerNote: {
     color: colors.textTertiary,
-    fontSize: 12,
-    lineHeight: 16,
+    ...typography.caption1,
     marginHorizontal: spacing.sm,
     marginTop: spacing.xs,
   },

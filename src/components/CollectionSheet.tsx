@@ -13,10 +13,18 @@ import {
   View,
 } from 'react-native';
 
+import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
-import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
+import {
+  colors,
+  MIN_TOUCH_TARGET,
+  radii,
+  spacing,
+  tabularNums,
+  typography,
+} from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
 interface CollectionSheetProps {
@@ -74,7 +82,12 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
         style={styles.backdrop}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.sheet}>
+        <LiquidGlassSurface
+          variant="regular"
+          borderRadius={radii.xl}
+          borderColor={accent.borderSubtle}
+          style={styles.sheet}
+        >
           <View style={styles.handle} />
           <View style={styles.header}>
             <View style={styles.headerText}>
@@ -99,7 +112,13 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
               onChangeText={setNewName}
               placeholder="New collection name..."
               placeholderTextColor={colors.textTertiary}
-              style={styles.input}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: accent.surfaceTint,
+                  borderColor: accent.borderSubtle,
+                },
+              ]}
               returnKeyType="done"
               onSubmitEditing={handleCreate}
               autoCapitalize="words"
@@ -129,7 +148,16 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
                 return (
                   <Pressable
                     key={col.id}
-                    style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                    style={({ pressed }) => [
+                      styles.row,
+                      included
+                        ? { backgroundColor: accent.tint, borderColor: accent.borderStrong }
+                        : {
+                            backgroundColor: accent.surfaceTint,
+                            borderColor: accent.borderSubtle,
+                          },
+                      pressed && styles.rowPressed,
+                    ]}
                     onPress={() => {
                       Haptics.selectionAsync().catch(() => {});
                       toggleItemInCollection(col.id, item);
@@ -158,7 +186,7 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
               })
             )}
           </ScrollView>
-        </View>
+        </LiquidGlassSurface>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -169,24 +197,21 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.overlayDark,
     justifyContent: 'flex-end',
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.lg,
   },
   sheet: {
-    backgroundColor: colors.surfaceElevated,
-    borderTopLeftRadius: radii.xl,
-    borderTopRightRadius: radii.xl,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xxl + 12,
+    paddingBottom: spacing.xxl,
     maxHeight: '72%',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   handle: {
     alignSelf: 'center',
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.textTertiary,
+    backgroundColor: 'rgba(255, 255, 255, 0.30)',
     marginBottom: spacing.md,
   },
   header: {
@@ -201,12 +226,11 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
+    ...typography.title3,
   },
   subtitle: {
     color: colors.textSecondary,
-    fontSize: 13,
+    ...typography.footnote,
     marginTop: 2,
   },
   closeBtn: {
@@ -215,8 +239,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   doneText: {
-    color: colors.accent,
-    fontSize: 16,
+    ...typography.callout,
     fontWeight: '600',
   },
   createRow: {
@@ -227,20 +250,17 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    height: 44,
+    height: 46,
     borderRadius: radii.md,
-    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     color: colors.textPrimary,
     paddingHorizontal: spacing.md,
-    fontSize: 15,
+    ...typography.subhead,
   },
   addBtn: {
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 46,
     borderRadius: radii.md,
-    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -259,7 +279,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: colors.textSecondary,
-    fontSize: 14,
+    ...typography.subhead,
     textAlign: 'center',
     paddingVertical: spacing.xl,
   },
@@ -270,10 +290,10 @@ const styles = StyleSheet.create({
     minHeight: 54,
     paddingHorizontal: spacing.md,
     borderRadius: radii.md,
-    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   rowPressed: {
-    backgroundColor: colors.surfacePressed,
+    opacity: 0.82,
   },
   rowLeft: {
     flexDirection: 'row',
@@ -283,12 +303,12 @@ const styles = StyleSheet.create({
   },
   rowName: {
     color: colors.textPrimary,
-    fontSize: 15,
+    ...typography.subhead,
     fontWeight: '600',
   },
   rowCount: {
     color: colors.textSecondary,
-    fontSize: 12,
+    ...typography.caption1,
     marginTop: 1,
     ...tabularNums,
   },

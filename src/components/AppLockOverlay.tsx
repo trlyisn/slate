@@ -12,8 +12,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { verifyDecoyPin, verifyPin } from '@/services/security/pin';
-import { colors, radii, spacing } from '@/theme/tokens';
+import { colors, radii, spacing, typography } from '@/theme/tokens';
+import { useAccent } from '@/theme/useAccent';
 
 interface AppLockOverlayProps {
   visible: boolean;
@@ -40,6 +43,7 @@ export function AppLockOverlay({
   onBiometricStateChange,
 }: AppLockOverlayProps) {
   const insets = useSafeAreaInsets();
+  const accent = useAccent();
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
 
@@ -195,19 +199,25 @@ export function AppLockOverlay({
         },
       ]}
     >
+      <AmbientBackdrop height={isLandscape ? height : 340} />
       <View
         style={[
           styles.topSection,
           isLandscape ? styles.topSectionLandscape : styles.topSectionPortrait,
         ]}
       >
-        <View style={[styles.iconCircle, isLandscape && styles.iconCircleLandscape]}>
+        <LiquidGlassSurface
+          variant="regular"
+          borderRadius={isLandscape ? 24 : 32}
+          borderColor={accent.borderStrong}
+          style={[styles.iconCircle, isLandscape && styles.iconCircleLandscape]}
+        >
           <Ionicons
             name="lock-closed"
             size={isLandscape ? 22 : 28}
-            color={colors.textPrimary}
+            color={accent.color}
           />
-        </View>
+        </LiquidGlassSurface>
         <Text style={[styles.title, isLandscape && styles.titleLandscape]}>
           Slate is Locked
         </Text>
@@ -216,28 +226,42 @@ export function AppLockOverlay({
         </Text>
 
         <Animated.View style={[styles.dotsRow, { transform: [{ translateX: shakeAnim }] }]}>
-          {[0, 1, 2, 3].map((idx) => (
-            <View
-              key={idx}
-              style={[
-                styles.dot,
-                idx < pin.length && styles.dotFilled,
-                errorMsg ? styles.dotError : null,
-              ]}
-            />
-          ))}
+          {[0, 1, 2, 3].map((idx) => {
+            const filled = idx < pin.length;
+            return (
+              <View
+                key={idx}
+                style={[
+                  styles.dot,
+                  { borderColor: accent.borderStrong },
+                  filled && {
+                    backgroundColor: accent.color,
+                    borderColor: accent.color,
+                  },
+                  errorMsg ? styles.dotError : null,
+                ]}
+              />
+            );
+          })}
         </Animated.View>
 
         {isLandscape && biometricsEnabled && biometricsAvailable ? (
           <Pressable
             onPress={tryBiometrics}
             hitSlop={6}
-            style={({ pressed }) => [styles.bioPill, pressed && styles.keyBtnPressed]}
+            style={({ pressed }) => [styles.bioPillWrap, pressed && styles.keyBtnPressed]}
             accessibilityRole="button"
             accessibilityLabel="Unlock with Face ID"
           >
-            <Ionicons name="scan-outline" size={16} color={colors.textPrimary} />
-            <Text style={styles.bioPillText}>Use Face ID</Text>
+            <LiquidGlassSurface
+              variant="regular"
+              borderRadius={radii.pill}
+              borderColor={accent.borderStrong}
+              style={styles.bioPill}
+            >
+              <Ionicons name="scan-outline" size={16} color={accent.color} />
+              <Text style={styles.bioPillText}>Use Face ID</Text>
+            </LiquidGlassSurface>
           </Pressable>
         ) : null}
       </View>
@@ -275,7 +299,7 @@ export function AppLockOverlay({
                       <Ionicons
                         name="scan-outline"
                         size={iconSize}
-                        color={colors.textSecondary}
+                        color={accent.color}
                       />
                     ) : null}
                   </Pressable>
@@ -314,6 +338,13 @@ export function AppLockOverlay({
                   onPress={() => handleDigit(key)}
                   accessibilityLabel={key}
                 >
+                  <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                    <LiquidGlassSurface
+                      variant="regular"
+                      borderRadius={keySize / 2}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  </View>
                   <Text style={[styles.keyText, { fontSize: keyFontSize }]}>{key}</Text>
                 </Pressable>
               );
@@ -354,10 +385,6 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 64,
     height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.lg,
@@ -365,20 +392,18 @@ const styles = StyleSheet.create({
   iconCircleLandscape: {
     width: 48,
     height: 48,
-    borderRadius: 24,
     marginBottom: spacing.md,
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 22,
-    fontWeight: '700',
+    ...typography.title2,
   },
   titleLandscape: {
-    fontSize: 20,
+    ...typography.title3,
   },
   subtitle: {
     color: colors.textSecondary,
-    fontSize: 14,
+    ...typography.subhead,
     marginTop: 6,
     minHeight: 20,
   },
@@ -396,32 +421,25 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 1.5,
-    borderColor: colors.textSecondary,
     backgroundColor: 'transparent',
-  },
-  dotFilled: {
-    backgroundColor: colors.textPrimary,
-    borderColor: colors.textPrimary,
   },
   dotError: {
     borderColor: colors.destructive,
     backgroundColor: colors.destructive,
   },
+  bioPillWrap: {
+    marginTop: spacing.lg,
+  },
   bioPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: spacing.lg,
-    paddingHorizontal: spacing.md,
-    height: 36,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
+    paddingHorizontal: spacing.md + 2,
+    height: 38,
   },
   bioPillText: {
     color: colors.textPrimary,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '600',
   },
   keypad: {
@@ -436,12 +454,12 @@ const styles = StyleSheet.create({
   },
   keyBtn: {
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   keyBtnPressed: {
-    backgroundColor: colors.surfacePressed,
+    opacity: 0.72,
+    transform: [{ scale: 0.96 }],
   },
   keySpacer: {
     borderRadius: radii.pill,

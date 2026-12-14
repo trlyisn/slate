@@ -15,11 +15,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
 
+import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
-import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
+import {
+  colors,
+  MIN_TOUCH_TARGET,
+  radii,
+  spacing,
+  tabularNums,
+  typography,
+} from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 import { getThumbnailImageSource } from '@/utils/imageSource';
 
@@ -101,9 +110,13 @@ export default function CollectionDetailScreen() {
 
   return (
     <View style={styles.container}>
+      <AmbientBackdrop height={220} />
       <Stack.Screen
         options={{
           title: collection.name,
+          headerStyle: { backgroundColor: colors.bg },
+          headerTintColor: accent.color,
+          headerTitleStyle: { color: colors.textPrimary, fontWeight: '600' },
           headerRight: () => (
             <View style={styles.headerActions}>
               <Pressable
@@ -114,7 +127,7 @@ export default function CollectionDetailScreen() {
                 hitSlop={8}
                 accessibilityLabel="Rename collection"
               >
-                <Ionicons name="pencil-outline" size={20} color={colors.textPrimary} />
+                <Ionicons name="pencil-outline" size={20} color={accent.color} />
               </Pressable>
               <Pressable
                 onPress={handleDelete}
@@ -137,10 +150,22 @@ export default function CollectionDetailScreen() {
         ]}
         renderItem={({ item: entry }) => (
           <Pressable
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.row,
+              {
+                backgroundColor: accent.surfaceTint,
+                borderColor: accent.borderSubtle,
+              },
+              pressed && styles.pressed,
+            ]}
             onPress={() => handleOpen(entry.item)}
           >
-            <View style={styles.thumb}>
+            <View
+              style={[
+                styles.thumb,
+                { backgroundColor: accent.surfaceElevatedTint },
+              ]}
+            >
               {entry.item.thumbnailUrl ? (
                 <Image
                   source={getThumbnailImageSource(
@@ -161,7 +186,9 @@ export default function CollectionDetailScreen() {
               <Text style={styles.title} numberOfLines={2}>
                 {entry.item.title}
               </Text>
-              <Text style={styles.sub}>{entry.item.providerId}</Text>
+              <Text style={[styles.sub, { color: accent.color }]}>
+                {entry.item.providerId}
+              </Text>
             </View>
             <Pressable
               onPress={() =>
@@ -179,7 +206,14 @@ export default function CollectionDetailScreen() {
         )}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons name="folder-open-outline" size={38} color={colors.textTertiary} />
+            <View
+              style={[
+                styles.emptyIconCircle,
+                { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
+              ]}
+            >
+              <Ionicons name="folder-open-outline" size={30} color={accent.color} />
+            </View>
             <Text style={styles.emptyTitle}>Collection is empty</Text>
             <Text style={styles.emptyText}>
               Tap the folder icon on any video card or inside the player to add videos here.
@@ -195,37 +229,50 @@ export default function CollectionDetailScreen() {
         onRequestClose={() => setRenameSession(null)}
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setRenameSession(null)}>
-          <Pressable style={styles.modalCard} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Rename Collection</Text>
-            <TextInput
-              value={nameInput}
-              onChangeText={setNameInput}
-              placeholder="Collection name"
-              placeholderTextColor={colors.textTertiary}
-              style={styles.modalInput}
-              autoFocus
-              returnKeyType="done"
-              onSubmitEditing={handleRenameSubmit}
-            />
-            <View style={styles.modalButtons}>
-              <Pressable
-                style={styles.modalCancelBtn}
-                onPress={() => setRenameSession(null)}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
+          <Pressable style={styles.modalCardWrap} onPress={() => {}}>
+            <LiquidGlassSurface
+              variant="regular"
+              borderRadius={radii.xl}
+              borderColor={accent.borderSubtle}
+              style={styles.modalCard}
+            >
+              <Text style={styles.modalTitle}>Rename Collection</Text>
+              <TextInput
+                value={nameInput}
+                onChangeText={setNameInput}
+                placeholder="Collection name"
+                placeholderTextColor={colors.textTertiary}
                 style={[
-                  styles.modalSaveBtn,
-                  { backgroundColor: accent.color },
-                  !nameInput.trim() && styles.modalSaveDisabled,
+                  styles.modalInput,
+                  {
+                    backgroundColor: accent.surfaceTint,
+                    borderColor: accent.borderSubtle,
+                  },
                 ]}
-                onPress={handleRenameSubmit}
-                disabled={!nameInput.trim()}
-              >
-                <Text style={[styles.modalSaveText, { color: accent.onAccent }]}>Save</Text>
-              </Pressable>
-            </View>
+                autoFocus
+                returnKeyType="done"
+                onSubmitEditing={handleRenameSubmit}
+              />
+              <View style={styles.modalButtons}>
+                <Pressable
+                  style={styles.modalCancelBtn}
+                  onPress={() => setRenameSession(null)}
+                >
+                  <Text style={styles.modalCancelText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.modalSaveBtn,
+                    { backgroundColor: accent.color },
+                    !nameInput.trim() && styles.modalSaveDisabled,
+                  ]}
+                  onPress={handleRenameSubmit}
+                  disabled={!nameInput.trim()}
+                >
+                  <Text style={[styles.modalSaveText, { color: accent.onAccent }]}>Save</Text>
+                </Pressable>
+              </View>
+            </LiquidGlassSurface>
           </Pressable>
         </Pressable>
       </Modal>
@@ -251,16 +298,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.sm,
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   thumb: {
     width: 112,
     height: 63,
     borderRadius: radii.sm,
-    backgroundColor: colors.surfaceElevated,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -280,7 +324,7 @@ const styles = StyleSheet.create({
   },
   durationText: {
     color: colors.textPrimary,
-    fontSize: 10,
+    ...typography.caption2,
     fontWeight: '600',
     ...tabularNums,
   },
@@ -290,13 +334,12 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '600',
-    lineHeight: 18,
   },
   sub: {
-    color: colors.textSecondary,
-    fontSize: 12,
+    ...typography.caption1,
+    fontWeight: '600',
     marginTop: 3,
     textTransform: 'capitalize',
   },
@@ -319,14 +362,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxl,
     gap: spacing.sm,
   },
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
   emptyTitle: {
     color: colors.textPrimary,
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.headline,
   },
   emptyText: {
     color: colors.textSecondary,
-    fontSize: 14,
+    ...typography.subhead,
     textAlign: 'center',
   },
   modalBackdrop: {
@@ -336,29 +387,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.xl,
   },
+  modalCardWrap: {
+    width: '100%',
+  },
   modalCard: {
     width: '100%',
-    borderRadius: radii.xl,
-    backgroundColor: colors.surfaceElevated,
     padding: spacing.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   modalTitle: {
     color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
+    ...typography.title3,
     marginBottom: spacing.md,
   },
   modalInput: {
-    height: 44,
+    height: 46,
     borderRadius: radii.md,
-    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     color: colors.textPrimary,
     paddingHorizontal: spacing.md,
-    fontSize: 16,
+    ...typography.callout,
     marginBottom: spacing.lg,
   },
   modalButtons: {
@@ -368,28 +415,26 @@ const styles = StyleSheet.create({
   },
   modalCancelBtn: {
     paddingHorizontal: spacing.lg,
-    height: 40,
+    minHeight: MIN_TOUCH_TARGET,
     borderRadius: radii.pill,
     justifyContent: 'center',
   },
   modalCancelText: {
     color: colors.textSecondary,
-    fontSize: 15,
+    ...typography.subhead,
     fontWeight: '600',
   },
   modalSaveBtn: {
     paddingHorizontal: spacing.xl,
-    height: 40,
+    minHeight: MIN_TOUCH_TARGET,
     borderRadius: radii.pill,
-    backgroundColor: colors.accent,
     justifyContent: 'center',
   },
   modalSaveDisabled: {
     opacity: 0.4,
   },
   modalSaveText: {
-    color: colors.textPrimary,
-    fontSize: 15,
+    ...typography.subhead,
     fontWeight: '600',
   },
   pressed: {

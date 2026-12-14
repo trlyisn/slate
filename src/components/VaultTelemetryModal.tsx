@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import React, { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -9,7 +10,15 @@ import { useLibraryStore } from '@/store/useLibraryStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { ACCENT_THEMES } from '@/theme/accents';
-import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
+import {
+  colors,
+  MIN_TOUCH_TARGET,
+  radii,
+  spacing,
+  tabularNums,
+  typography,
+} from '@/theme/tokens';
+import { formatAppVersionDisplay } from '@/utils/appVersion';
 
 interface VaultTelemetryModalProps {
   visible: boolean;
@@ -64,6 +73,10 @@ export function VaultTelemetryModal({
         );
 
   const isPhosphorActive = accentTheme === 'phosphor';
+  const versionLabel = formatAppVersionDisplay(
+    Constants.expoConfig?.version,
+    Constants.expoConfig?.ios?.buildNumber,
+  );
 
   return (
     <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={onClose}>
@@ -72,7 +85,10 @@ export function VaultTelemetryModal({
           <View style={styles.header}>
             <View style={styles.titleRow}>
               <Ionicons name="terminal" size={20} color={ACCENT_THEMES.phosphor.color} />
-              <Text style={styles.title}>Vault Telemetry</Text>
+              <View>
+                <Text style={styles.title}>Vault Telemetry</Text>
+                <Text style={styles.versionTag}>v{versionLabel}</Text>
+              </View>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close">
               <Ionicons name="close" size={22} color={colors.textSecondary} />
@@ -207,8 +223,12 @@ const styles = StyleSheet.create({
   },
   title: {
     color: ACCENT_THEMES.phosphor.color,
-    fontSize: 18,
-    fontWeight: '700',
+    ...typography.headline,
+  },
+  versionTag: {
+    color: colors.textSecondary,
+    ...typography.caption2,
+    ...tabularNums,
   },
   closeBtn: {
     width: MIN_TOUCH_TARGET,

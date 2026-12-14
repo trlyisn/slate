@@ -14,13 +14,14 @@ import {
   View,
 } from 'react-native';
 
+import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import {
   parseLibraryBackup,
   serializeLibraryBackup,
 } from '@/services/storage/backup';
 import { useLibraryStore } from '@/store/useLibraryStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
-import { colors, MIN_TOUCH_TARGET, radii, spacing } from '@/theme/tokens';
+import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
 interface BackupModalProps {
@@ -87,7 +88,12 @@ export function BackupModal({ visible, openedSession, onClose }: BackupModalProp
         style={styles.backdrop}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.sheet}>
+        <LiquidGlassSurface
+          variant="regular"
+          borderRadius={radii.xl}
+          borderColor={accent.borderSubtle}
+          style={styles.sheet}
+        >
           <View style={styles.handle} />
           <View style={styles.header}>
             <Text style={styles.title}>Library Backup (JSON)</Text>
@@ -116,7 +122,15 @@ export function BackupModal({ visible, openedSession, onClose }: BackupModalProp
               </Text>
             </Pressable>
 
-            <View style={styles.previewBox}>
+            <View
+              style={[
+                styles.previewBox,
+                {
+                  backgroundColor: accent.surfaceTint,
+                  borderColor: accent.borderSubtle,
+                },
+              ]}
+            >
               <Text style={styles.previewText} numberOfLines={5} selectable>
                 {exportedJson}
               </Text>
@@ -134,14 +148,23 @@ export function BackupModal({ visible, openedSession, onClose }: BackupModalProp
               multiline
               autoCapitalize="none"
               autoCorrect={false}
-              style={styles.textArea}
+              style={[
+                styles.textArea,
+                {
+                  backgroundColor: accent.surfaceTint,
+                  borderColor: accent.borderSubtle,
+                },
+              ]}
             />
 
             <View style={styles.importRow}>
               <Pressable
                 style={({ pressed }) => [
                   styles.secondaryBtn,
-                  { borderColor: accent.color },
+                  {
+                    backgroundColor: accent.surfaceTint,
+                    borderColor: accent.borderStrong,
+                  },
                   pressed && styles.pressed,
                 ]}
                 onPress={() => handleImport('merge')}
@@ -167,7 +190,7 @@ export function BackupModal({ visible, openedSession, onClose }: BackupModalProp
               </Text>
             ) : null}
           </ScrollView>
-        </View>
+        </LiquidGlassSurface>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -178,24 +201,21 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.overlayDark,
     justifyContent: 'flex-end',
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.lg,
   },
   sheet: {
-    backgroundColor: colors.surfaceElevated,
-    borderTopLeftRadius: radii.xl,
-    borderTopRightRadius: radii.xl,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xxl + 12,
+    paddingBottom: spacing.xxl,
     maxHeight: '86%',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   handle: {
     alignSelf: 'center',
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.textTertiary,
+    backgroundColor: 'rgba(255, 255, 255, 0.30)',
     marginBottom: spacing.md,
   },
   header: {
@@ -206,8 +226,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
+    ...typography.title3,
   },
   closeBtn: {
     minHeight: MIN_TOUCH_TARGET,
@@ -215,7 +234,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   doneText: {
-    fontSize: 16,
+    ...typography.callout,
     fontWeight: '600',
   },
   body: {
@@ -224,35 +243,32 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     color: colors.textSecondary,
-    fontSize: 12,
+    ...typography.caption1,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
   desc: {
     color: colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 18,
+    ...typography.footnote,
   },
   primaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 44,
+    minHeight: MIN_TOUCH_TARGET + 2,
     borderRadius: radii.md,
     marginTop: spacing.xs,
   },
   primaryBtnText: {
-    fontSize: 15,
+    ...typography.subhead,
     fontWeight: '600',
   },
   previewBox: {
     padding: spacing.sm,
     borderRadius: radii.sm,
-    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   previewText: {
     color: colors.textTertiary,
@@ -263,12 +279,10 @@ const styles = StyleSheet.create({
     minHeight: 108,
     maxHeight: 180,
     borderRadius: radii.md,
-    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     color: colors.textPrimary,
     padding: spacing.md,
-    fontSize: 13,
+    ...typography.footnote,
     textAlignVertical: 'top',
   },
   importRow: {
@@ -278,20 +292,19 @@ const styles = StyleSheet.create({
   },
   secondaryBtn: {
     flex: 1,
-    height: 42,
+    minHeight: MIN_TOUCH_TARGET,
     borderRadius: radii.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
   },
   secondaryBtnText: {
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '600',
   },
   dangerBtn: {
     flex: 1,
-    height: 42,
+    minHeight: MIN_TOUCH_TARGET,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.destructive,
@@ -301,11 +314,11 @@ const styles = StyleSheet.create({
   },
   dangerBtnText: {
     color: colors.destructive,
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '600',
   },
   statusText: {
-    fontSize: 13,
+    ...typography.footnote,
     marginTop: spacing.xs,
   },
   statusError: {

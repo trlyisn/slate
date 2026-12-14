@@ -13,8 +13,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { CollectionSheet } from '@/components/CollectionSheet';
 import { FilterBar } from '@/components/FilterBar';
+import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
 import { VideoCard } from '@/components/VideoCard';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
@@ -28,7 +30,14 @@ import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
-import { colors, MIN_TOUCH_TARGET, radii, spacing } from '@/theme/tokens';
+import {
+  colors,
+  MIN_TOUCH_TARGET,
+  radii,
+  spacing,
+  TAB_BAR_CLEARANCE,
+  typography,
+} from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
 export default function FeedScreen() {
@@ -248,10 +257,16 @@ export default function FeedScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
+      <AmbientBackdrop />
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Pressable onPress={handleBrandTap} accessibilityLabel="Slate">
+          <Pressable
+            onPress={handleBrandTap}
+            style={styles.brandRow}
+            accessibilityLabel="Slate"
+          >
             <Text style={styles.brand}>Slate</Text>
+            <View style={[styles.brandDot, { backgroundColor: accent.color }]} />
           </Pressable>
           <ProviderSwitcher
             activeProviderId={provider.id}
@@ -265,11 +280,19 @@ export default function FeedScreen() {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                 lockNow();
               }}
-              style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
+              style={({ pressed }) => pressed && styles.pressed}
               accessibilityRole="button"
               accessibilityLabel="Lock app now"
             >
-              <Ionicons name="lock-closed-outline" size={19} color={colors.textSecondary} />
+              <LiquidGlassSurface
+                variant="regular"
+                interactive
+                borderRadius={radii.pill}
+                borderColor={accent.borderSubtle}
+                style={styles.headerBtn}
+              >
+                <Ionicons name="lock-closed-outline" size={19} color={accent.color} />
+              </LiquidGlassSurface>
             </Pressable>
           ) : null}
           <Pressable
@@ -277,36 +300,48 @@ export default function FeedScreen() {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
               toggleIncognitoMode();
             }}
-            style={({ pressed }) => [
-              styles.headerBtn,
-              incognitoMode && styles.incognitoBtnActive,
-              pressed && styles.pressed,
-            ]}
+            style={({ pressed }) => pressed && styles.pressed}
             accessibilityRole="button"
             accessibilityLabel={incognitoMode ? 'Disable incognito mode' : 'Enable incognito mode'}
           >
-            <Ionicons
-              name={incognitoMode ? 'eye-off' : 'eye-off-outline'}
-              size={20}
-              color={incognitoMode ? colors.incognito : colors.textSecondary}
-            />
+            <LiquidGlassSurface
+              variant="regular"
+              interactive
+              borderRadius={radii.pill}
+              tintColor={incognitoMode ? colors.incognitoTint : undefined}
+              borderColor={incognitoMode ? colors.incognito : undefined}
+              style={styles.headerBtn}
+            >
+              <Ionicons
+                name={incognitoMode ? 'eye-off' : 'eye-off-outline'}
+                size={20}
+                color={incognitoMode ? colors.incognito : colors.textPrimary}
+              />
+            </LiquidGlassSurface>
           </Pressable>
           <Pressable
             onPress={() => {
               Haptics.selectionAsync().catch(() => {});
               toggleLayoutMode();
             }}
-            style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
+            style={({ pressed }) => pressed && styles.pressed}
             accessibilityRole="button"
             accessibilityLabel={
               layoutMode === 'single' ? 'Switch to grid layout' : 'Switch to single column layout'
             }
           >
-            <Ionicons
-              name={layoutMode === 'single' ? 'grid-outline' : 'albums-outline'}
-              size={20}
-              color={colors.textSecondary}
-            />
+            <LiquidGlassSurface
+              variant="regular"
+              interactive
+              borderRadius={radii.pill}
+              style={styles.headerBtn}
+            >
+              <Ionicons
+                name={layoutMode === 'single' ? 'grid-outline' : 'albums-outline'}
+                size={20}
+                color={colors.textPrimary}
+              />
+            </LiquidGlassSurface>
           </Pressable>
         </View>
       </View>
@@ -319,7 +354,12 @@ export default function FeedScreen() {
       ) : null}
 
       {contentPreference !== 'standard' ? (
-        <View style={[styles.contentFilterBanner, { backgroundColor: accent.tint }]}>
+        <View
+          style={[
+            styles.contentFilterBanner,
+            { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
+          ]}
+        >
           <View style={styles.contentFilterLeft}>
             <Ionicons name="funnel" size={13} color={accent.color} />
             <Text style={[styles.contentFilterText, { color: accent.color }]}>
@@ -355,19 +395,23 @@ export default function FeedScreen() {
 
       {(loading && items.length === 0) || isRefreshingFilter ? (
         <View style={styles.center}>
-          <ActivityIndicator size="small" color={colors.textSecondary} />
+          <ActivityIndicator size="small" color={accent.color} />
           <Text style={styles.stateText}>Loading feed…</Text>
         </View>
       ) : error && items.length === 0 ? (
         <View style={styles.center}>
-          <Ionicons name="cloud-offline-outline" size={38} color={colors.textTertiary} />
+          <Ionicons name="cloud-offline-outline" size={38} color={accent.color} />
           <Text style={styles.stateTitle}>Could not reach {provider.name}</Text>
           <Text style={styles.stateText}>{error}</Text>
           <Pressable
-            style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.retryBtn,
+              { backgroundColor: accent.color },
+              pressed && styles.pressed,
+            ]}
             onPress={() => loadPage(1, 'initial')}
           >
-            <Text style={styles.retryText}>Retry</Text>
+            <Text style={[styles.retryText, { color: accent.onAccent }]}>Retry</Text>
           </Pressable>
         </View>
       ) : (
@@ -380,14 +424,14 @@ export default function FeedScreen() {
           columnWrapperStyle={layoutMode === 'grid' ? styles.gridRow : undefined}
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: insets.bottom + 84 },
+            { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => loadPage(1, 'refresh')}
-              tintColor={colors.textSecondary}
+              tintColor={accent.color}
             />
           }
           onEndReachedThreshold={0.45}
@@ -422,7 +466,7 @@ export default function FeedScreen() {
           ListFooterComponent={
             loadingMore ? (
               <View style={styles.footerLoader}>
-                <ActivityIndicator size="small" color={colors.textSecondary} />
+                <ActivityIndicator size="small" color={accent.color} />
               </View>
             ) : undefined
           }
@@ -456,11 +500,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
   brand: {
     color: colors.textPrimary,
-    fontSize: 24,
+    ...typography.title1,
     fontWeight: '800',
-    letterSpacing: -0.5,
+  },
+  brandDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    marginTop: 6,
   },
   headerRight: {
     flexDirection: 'row',
@@ -470,16 +524,8 @@ const styles = StyleSheet.create({
   headerBtn: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  incognitoBtnActive: {
-    backgroundColor: colors.incognitoTint,
-    borderColor: colors.incognito,
   },
   incognitoBanner: {
     flexDirection: 'row',
@@ -488,13 +534,15 @@ const styles = StyleSheet.create({
     gap: 6,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.xs,
-    paddingVertical: 6,
-    borderRadius: radii.sm,
+    paddingVertical: 7,
+    borderRadius: radii.md,
     backgroundColor: colors.incognitoTint,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(191, 90, 242, 0.35)',
   },
   incognitoText: {
     color: colors.incognito,
-    fontSize: 12,
+    ...typography.footnote,
     fontWeight: '600',
   },
   contentFilterBanner: {
@@ -504,9 +552,9 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginBottom: spacing.xs,
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radii.sm,
-    backgroundColor: 'rgba(10, 132, 255, 0.14)',
+    paddingVertical: 7,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   contentFilterLeft: {
     flexDirection: 'row',
@@ -514,13 +562,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   contentFilterText: {
-    color: colors.accent,
-    fontSize: 12,
+    ...typography.footnote,
     fontWeight: '600',
   },
   contentFilterReset: {
     color: colors.textPrimary,
-    fontSize: 12,
+    ...typography.footnote,
     fontWeight: '600',
   },
   listContent: {
@@ -545,27 +592,23 @@ const styles = StyleSheet.create({
   },
   stateTitle: {
     color: colors.textPrimary,
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.headline,
     marginTop: spacing.xs,
   },
   stateText: {
     color: colors.textSecondary,
-    fontSize: 14,
+    ...typography.subhead,
     textAlign: 'center',
   },
   retryBtn: {
     marginTop: spacing.md,
     paddingHorizontal: spacing.xl,
-    paddingVertical: 10,
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   retryText: {
-    color: colors.textPrimary,
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '600',
   },
   footerLoader: {

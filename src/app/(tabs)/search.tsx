@@ -16,8 +16,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { CollectionSheet } from '@/components/CollectionSheet';
 import { FilterBar } from '@/components/FilterBar';
+import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { MatrixRainOverlay } from '@/components/MatrixRainOverlay';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
 import { VideoCard } from '@/components/VideoCard';
@@ -33,7 +35,14 @@ import { useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
-import { colors, MIN_TOUCH_TARGET, radii, spacing } from '@/theme/tokens';
+import {
+  colors,
+  MIN_TOUCH_TARGET,
+  radii,
+  spacing,
+  TAB_BAR_CLEARANCE,
+  typography,
+} from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
 export default function SearchScreen() {
@@ -75,6 +84,7 @@ export default function SearchScreen() {
   );
 
   const [inputText, setInputText] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [sort, setSort] = useState<SortOption>('popular');
   const effectiveSort = provider.supportedSorts.includes(sort) ? sort : 'popular';
@@ -307,6 +317,7 @@ export default function SearchScreen() {
         { paddingTop: insets.top, transform: [{ rotate: rotateDeg }] },
       ]}
     >
+      <AmbientBackdrop />
       <View style={styles.header}>
         <Text style={styles.title}>Search</Text>
         <View style={styles.headerRight}>
@@ -319,24 +330,42 @@ export default function SearchScreen() {
               Haptics.selectionAsync().catch(() => {});
               toggleLayoutMode();
             }}
-            style={({ pressed }) => [styles.layoutBtn, pressed && styles.pressed]}
+            style={({ pressed }) => pressed && styles.pressed}
             accessibilityLabel="Toggle layout"
           >
-            <Ionicons
-              name={layoutMode === 'single' ? 'grid-outline' : 'albums-outline'}
-              size={20}
-              color={colors.textSecondary}
-            />
+            <LiquidGlassSurface
+              variant="regular"
+              interactive
+              borderRadius={radii.pill}
+              style={styles.layoutBtn}
+            >
+              <Ionicons
+                name={layoutMode === 'single' ? 'grid-outline' : 'albums-outline'}
+                size={20}
+                color={colors.textPrimary}
+              />
+            </LiquidGlassSurface>
           </Pressable>
         </View>
       </View>
 
       <View style={styles.searchBarWrap}>
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={18} color={colors.textSecondary} />
+        <LiquidGlassSurface
+          variant="regular"
+          borderRadius={radii.pill}
+          borderColor={searchFocused ? accent.borderStrong : accent.glassRim}
+          style={styles.searchBar}
+        >
+          <Ionicons
+            name="search"
+            size={18}
+            color={searchFocused ? accent.color : colors.textSecondary}
+          />
           <TextInput
             value={inputText}
             onChangeText={setInputText}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             onSubmitEditing={() => handleSubmit()}
             placeholder={`Search ${provider.name}…`}
             placeholderTextColor={colors.textTertiary}
@@ -347,14 +376,19 @@ export default function SearchScreen() {
           />
           {inputText.length > 0 ? (
             <Pressable onPress={handleClear} hitSlop={8} accessibilityLabel="Clear search">
-              <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
+              <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
             </Pressable>
           ) : null}
-        </View>
+        </LiquidGlassSurface>
       </View>
 
       {contentPreference !== 'standard' ? (
-        <View style={[styles.contentFilterBanner, { backgroundColor: accent.tint }]}>
+        <View
+          style={[
+            styles.contentFilterBanner,
+            { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
+          ]}
+        >
           <View style={styles.contentFilterLeft}>
             <Ionicons name="funnel" size={13} color={accent.color} />
             <Text style={[styles.contentFilterText, { color: accent.color }]}>
@@ -388,7 +422,7 @@ export default function SearchScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.preSearchContent,
-            { paddingBottom: insets.bottom + 90 },
+            { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
           ]}
           keyboardShouldPersistTaps="handled"
         >
@@ -407,14 +441,31 @@ export default function SearchScreen() {
                   <Text style={[styles.clearLink, { color: accent.color }]}>Clear</Text>
                 </Pressable>
               </View>
-              <View style={styles.recentList}>
-                {recentSearches.map((term) => (
-                  <View key={term} style={styles.recentRow}>
+              <View
+                style={[
+                  styles.recentList,
+                  {
+                    backgroundColor: accent.surfaceTint,
+                    borderColor: accent.borderSubtle,
+                  },
+                ]}
+              >
+                {recentSearches.map((term, idx) => (
+                  <View
+                    key={term}
+                    style={[
+                      styles.recentRow,
+                      idx < recentSearches.length - 1 && {
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: accent.borderSubtle,
+                      },
+                    ]}
+                  >
                     <Pressable
                       style={styles.recentPress}
                       onPress={() => handleSubmit(term)}
                     >
-                      <Ionicons name="time-outline" size={16} color={colors.textTertiary} />
+                      <Ionicons name="time-outline" size={16} color={accent.color} />
                       <Text style={styles.recentTerm}>{term}</Text>
                     </Pressable>
                     <Pressable
@@ -436,10 +487,20 @@ export default function SearchScreen() {
               {provider.popularTags.map((tag) => (
                 <Pressable
                   key={tag}
-                  style={({ pressed }) => [styles.tagPill, pressed && styles.pressed]}
+                  style={({ pressed }) => [
+                    styles.tagPill,
+                    {
+                      backgroundColor: accent.surfaceElevatedTint,
+                      borderColor: accent.borderSubtle,
+                    },
+                    pressed && styles.pressed,
+                  ]}
                   onPress={() => handleSubmit(tag)}
                 >
-                  <Text style={styles.tagText}>#{tag}</Text>
+                  <Text style={styles.tagText}>
+                    <Text style={{ color: accent.color }}>#</Text>
+                    {tag}
+                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -447,18 +508,22 @@ export default function SearchScreen() {
         </ScrollView>
       ) : error ? (
         <View style={styles.center}>
-          <Ionicons name="alert-circle-outline" size={34} color={colors.textTertiary} />
+          <Ionicons name="alert-circle-outline" size={34} color={accent.color} />
           <Text style={styles.stateText}>{error}</Text>
           <Pressable
-            style={styles.retryBtn}
+            style={({ pressed }) => [
+              styles.retryBtn,
+              { backgroundColor: accent.color },
+              pressed && styles.pressed,
+            ]}
             onPress={() => runSearch(submittedQuery, 1, false)}
           >
-            <Text style={styles.retryText}>Retry</Text>
+            <Text style={[styles.retryText, { color: accent.onAccent }]}>Retry</Text>
           </Pressable>
         </View>
       ) : isRefreshingSearch ? (
         <View style={styles.center}>
-          <ActivityIndicator size="small" color={colors.textSecondary} />
+          <ActivityIndicator size="small" color={accent.color} />
           <Text style={styles.stateText}>Searching “{submittedQuery}”…</Text>
         </View>
       ) : (
@@ -470,7 +535,7 @@ export default function SearchScreen() {
           columnWrapperStyle={layoutMode === 'grid' ? styles.gridRow : undefined}
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: insets.bottom + 84 },
+            { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
           ]}
           keyboardDismissMode="on-drag"
           onEndReachedThreshold={0.45}
@@ -505,7 +570,7 @@ export default function SearchScreen() {
           ListFooterComponent={
             loadingMore ? (
               <View style={styles.footerLoader}>
-                <ActivityIndicator size="small" color={colors.textSecondary} />
+                <ActivityIndicator size="small" color={accent.color} />
               </View>
             ) : undefined
           }
@@ -518,8 +583,18 @@ export default function SearchScreen() {
       />
 
       {easterToast ? (
-        <View style={[styles.toastPill, { bottom: insets.bottom + 94 }]} pointerEvents="none">
-          <Text style={styles.toastText}>{easterToast}</Text>
+        <View
+          style={[styles.toastWrap, { bottom: insets.bottom + TAB_BAR_CLEARANCE }]}
+          pointerEvents="none"
+        >
+          <LiquidGlassSurface
+            variant="regular"
+            borderRadius={radii.pill}
+            borderColor={accent.borderStrong}
+            style={styles.toastPill}
+          >
+            <Text style={styles.toastText}>{easterToast}</Text>
+          </LiquidGlassSurface>
         </View>
       ) : null}
 
@@ -547,9 +622,8 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 28,
+    ...typography.title1,
     fontWeight: '800',
-    letterSpacing: -0.5,
   },
   headerRight: {
     flexDirection: 'row',
@@ -559,10 +633,6 @@ const styles = StyleSheet.create({
   layoutBtn: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -575,17 +645,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceElevated,
-    paddingHorizontal: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
+    height: 46,
+    paddingHorizontal: spacing.md + 2,
   },
   input: {
     flex: 1,
     color: colors.textPrimary,
-    fontSize: 16,
+    ...typography.callout,
   },
   preSearchContent: {
     paddingHorizontal: spacing.lg,
@@ -599,12 +665,13 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radii.md,
     backgroundColor: colors.incognitoTint,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(191, 90, 242, 0.35)',
   },
   incognitoCardText: {
     flex: 1,
     color: colors.incognito,
-    fontSize: 13,
-    lineHeight: 18,
+    ...typography.footnote,
   },
   contentFilterBanner: {
     flexDirection: 'row',
@@ -613,9 +680,9 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginTop: spacing.xs,
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radii.sm,
-    backgroundColor: 'rgba(10, 132, 255, 0.14)',
+    paddingVertical: 7,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   contentFilterLeft: {
     flexDirection: 'row',
@@ -623,13 +690,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   contentFilterText: {
-    color: colors.accent,
-    fontSize: 12,
+    ...typography.footnote,
     fontWeight: '600',
   },
   contentFilterReset: {
     color: colors.textPrimary,
-    fontSize: 12,
+    ...typography.footnote,
     fontWeight: '600',
   },
   section: {
@@ -642,19 +708,18 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.textSecondary,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
   clearLink: {
-    color: colors.accent,
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '600',
   },
   recentList: {
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.lg,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
   recentRow: {
@@ -662,9 +727,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.md,
-    minHeight: 46,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.hairline,
+    minHeight: 48,
   },
   recentPress: {
     flex: 1,
@@ -675,7 +738,7 @@ const styles = StyleSheet.create({
   },
   recentTerm: {
     color: colors.textPrimary,
-    fontSize: 15,
+    ...typography.subhead,
   },
   tagsGrid: {
     flexDirection: 'row',
@@ -683,16 +746,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   tagPill: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.md + 2,
     paddingVertical: 9,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceElevated,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   tagText: {
     color: colors.textPrimary,
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '500',
   },
   listContent: {
@@ -717,19 +778,18 @@ const styles = StyleSheet.create({
   },
   stateText: {
     color: colors.textSecondary,
-    fontSize: 14,
+    ...typography.subhead,
     textAlign: 'center',
   },
   retryBtn: {
     marginTop: spacing.sm,
     paddingHorizontal: spacing.xl,
-    paddingVertical: 10,
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceElevated,
   },
   retryText: {
-    color: colors.textPrimary,
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '600',
   },
   footerLoader: {
@@ -739,20 +799,18 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.75,
   },
-  toastPill: {
+  toastWrap: {
     position: 'absolute',
     alignSelf: 'center',
+    zIndex: 600,
+  },
+  toastPill: {
     paddingHorizontal: spacing.lg,
     paddingVertical: 10,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(20, 20, 22, 0.94)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.2)',
-    zIndex: 600,
   },
   toastText: {
     color: colors.textPrimary,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '600',
   },
 });

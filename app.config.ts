@@ -3,12 +3,14 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 export default ({ config }: ConfigContext): ExpoConfig => {
   const appName = process.env.APP_NAME?.trim() || 'Slate';
   const bundleId = process.env.BUNDLE_ID?.trim() || 'com.personal.slate';
+  const appVersion = process.env.APP_VERSION?.trim() || '1.2.1';
+  const buildNumber = process.env.BUILD_NUMBER?.trim() || '1';
 
   return {
     ...config,
     name: appName,
     slug: 'slate',
-    version: '1.0.0',
+    version: appVersion,
     scheme: 'slate',
     orientation: 'portrait',
     userInterfaceStyle: 'dark',
@@ -16,6 +18,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     icon: './assets/icon.png',
     ios: {
       bundleIdentifier: bundleId,
+      buildNumber,
       supportsTablet: false,
       backgroundColor: '#000000',
       infoPlist: {

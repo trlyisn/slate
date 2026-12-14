@@ -3,7 +3,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { SortOption } from '@/services/providers/types';
-import { colors, radii, spacing } from '@/theme/tokens';
+import { colors, radii, spacing, typography } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 
 const SORT_LABELS: Record<SortOption, string> = {
@@ -50,7 +50,12 @@ export function FilterBar({
               key={option}
               style={({ pressed }) => [
                 styles.chip,
-                active && styles.chipActive,
+                active
+                  ? { backgroundColor: accent.color, borderColor: accent.color }
+                  : {
+                      backgroundColor: accent.surfaceElevatedTint,
+                      borderColor: accent.borderSubtle,
+                    },
                 pressed && styles.pressed,
               ]}
               onPress={() => {
@@ -58,19 +63,29 @@ export function FilterBar({
                 onSortChange(option);
               }}
             >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
+              <Text
+                style={[
+                  styles.chipText,
+                  active && { color: accent.onAccent, fontWeight: '700' },
+                ]}
+              >
                 {SORT_LABELS[option]}
               </Text>
             </Pressable>
           );
         })}
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: accent.borderSubtle }]} />
 
         <Pressable
           style={({ pressed }) => [
             styles.chip,
-            hdOnly && { backgroundColor: accent.color, borderColor: accent.color },
+            hdOnly
+              ? { backgroundColor: accent.tintStrong, borderColor: accent.color }
+              : {
+                  backgroundColor: accent.surfaceElevatedTint,
+                  borderColor: accent.borderSubtle,
+                },
             pressed && styles.pressed,
           ]}
           onPress={() => {
@@ -78,14 +93,19 @@ export function FilterBar({
             onToggleHd();
           }}
         >
-          <Text style={[styles.chipText, hdOnly && { color: accent.onAccent, fontWeight: '700' }]}>
+          <Text
+            style={[
+              styles.chipText,
+              hdOnly && { color: accent.color, fontWeight: '700' },
+            ]}
+          >
             HD Only
           </Text>
         </Pressable>
 
         {onTagChange && tags.length > 0 ? (
           <>
-            <View style={styles.divider} />
+            <View style={[styles.divider, { backgroundColor: accent.borderSubtle }]} />
             {tags.map((tag) => {
               const selected = activeTag === tag;
               return (
@@ -93,7 +113,12 @@ export function FilterBar({
                   key={tag}
                   style={({ pressed }) => [
                     styles.tagChip,
-                    selected && { backgroundColor: accent.tint, borderColor: accent.color },
+                    selected
+                      ? { backgroundColor: accent.tintStrong, borderColor: accent.borderStrong }
+                      : {
+                          backgroundColor: accent.surfaceTint,
+                          borderColor: accent.borderSubtle,
+                        },
                     pressed && styles.pressed,
                   ]}
                   onPress={() => {
@@ -129,59 +154,34 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
-    height: 34,
-    paddingHorizontal: spacing.md,
+    height: 36,
+    paddingHorizontal: spacing.md + 2,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceElevated,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipActive: {
-    backgroundColor: colors.textPrimary,
-    borderColor: colors.textPrimary,
-  },
-  hdChipActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
   chipText: {
     color: colors.textSecondary,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '600',
-  },
-  chipTextActive: {
-    color: colors.bg,
-    fontWeight: '700',
   },
   divider: {
     width: StyleSheet.hairlineWidth,
     height: 20,
-    backgroundColor: colors.hairline,
   },
   tagChip: {
-    height: 34,
-    paddingHorizontal: spacing.md,
+    height: 36,
+    paddingHorizontal: spacing.md + 2,
     borderRadius: radii.pill,
-    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tagChipActive: {
-    backgroundColor: colors.surfacePressed,
-    borderColor: colors.accent,
-  },
   tagText: {
     color: colors.textSecondary,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '500',
-  },
-  tagTextActive: {
-    color: colors.accent,
-    fontWeight: '600',
   },
   pressed: {
     opacity: 0.75,

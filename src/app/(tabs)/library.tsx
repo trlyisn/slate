@@ -15,14 +15,24 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { CollectionSheet } from '@/components/CollectionSheet';
+import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { VideoCard } from '@/components/VideoCard';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { type MediaCollection, useLibraryStore } from '@/store/useLibraryStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
-import { colors, MIN_TOUCH_TARGET, radii, spacing, tabularNums } from '@/theme/tokens';
+import {
+  colors,
+  MIN_TOUCH_TARGET,
+  radii,
+  spacing,
+  TAB_BAR_CLEARANCE,
+  tabularNums,
+  typography,
+} from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
 import { formatRelativeTime } from '@/utils/format';
 import { getThumbnailImageSource } from '@/utils/imageSource';
@@ -136,6 +146,7 @@ export default function LibraryScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
+      <AmbientBackdrop />
       <View style={styles.header}>
         <Text style={styles.title}>Library</Text>
         {segment === 'collections' ? (
@@ -161,25 +172,37 @@ export default function LibraryScreen() {
       </View>
 
       <View style={styles.segmentWrap}>
-        <View style={styles.segmentedControl}>
+        <LiquidGlassSurface variant="regular" borderRadius={radii.md} style={styles.segmentedControl}>
           {SEGMENTS.map((seg) => {
             const active = segment === seg.key;
             return (
               <Pressable
                 key={seg.key}
-                style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                style={[
+                  styles.segmentBtn,
+                  active && {
+                    backgroundColor: accent.tintStrong,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: accent.borderStrong,
+                  },
+                ]}
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => {});
                   setSegment(seg.key);
                 }}
               >
-                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                <Text
+                  style={[
+                    styles.segmentText,
+                    active && styles.segmentTextActive,
+                  ]}
+                >
                   {seg.label}
                 </Text>
               </Pressable>
             );
           })}
-        </View>
+        </LiquidGlassSurface>
       </View>
 
       {segment === 'saved' ? (
@@ -191,7 +214,7 @@ export default function LibraryScreen() {
           columnWrapperStyle={layoutMode === 'grid' ? styles.gridRow : undefined}
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: insets.bottom + 84 },
+            { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
           ]}
           renderItem={({ item }) => (
             <VideoCard
@@ -207,7 +230,9 @@ export default function LibraryScreen() {
           )}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Ionicons name="bookmark-outline" size={38} color={colors.textTertiary} />
+              <View style={[styles.emptyIconCircle, { backgroundColor: accent.tint, borderColor: accent.borderSubtle }]}>
+                <Ionicons name="bookmark-outline" size={30} color={accent.color} />
+              </View>
               <Text style={styles.emptyTitle}>No saved videos</Text>
               <Text style={styles.emptyText}>
                 Tap the bookmark icon on any video to keep it here on-device.
@@ -223,7 +248,7 @@ export default function LibraryScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: insets.bottom + 84 },
+            { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
           ]}
           renderItem={({ item: col }) => {
             const firstKey = col.itemIds[0];
@@ -231,7 +256,14 @@ export default function LibraryScreen() {
             const cover = coverItem?.thumbnailUrl;
             return (
               <Pressable
-                style={({ pressed }) => [styles.collectionCard, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.collectionCard,
+                  {
+                    backgroundColor: accent.surfaceTint,
+                    borderColor: accent.borderSubtle,
+                  },
+                  pressed && styles.pressed,
+                ]}
                 onPress={() =>
                   router.push({
                     pathname: '/collection/[id]',
@@ -239,7 +271,12 @@ export default function LibraryScreen() {
                   })
                 }
               >
-                <View style={styles.collectionThumb}>
+                <View
+                  style={[
+                    styles.collectionThumb,
+                    { backgroundColor: accent.surfaceElevatedTint },
+                  ]}
+                >
                   {cover && coverItem ? (
                     <Image
                       source={getThumbnailImageSource(cover, coverItem.providerId)}
@@ -247,7 +284,7 @@ export default function LibraryScreen() {
                       contentFit="cover"
                     />
                   ) : (
-                    <Ionicons name="folder-outline" size={24} color={colors.textTertiary} />
+                    <Ionicons name="folder-outline" size={24} color={accent.color} />
                   )}
                 </View>
                 <View style={styles.collectionMeta}>
@@ -264,7 +301,7 @@ export default function LibraryScreen() {
                     style={styles.iconBtn}
                     accessibilityLabel={`Rename ${col.name}`}
                   >
-                    <Ionicons name="pencil-outline" size={18} color={colors.textSecondary} />
+                    <Ionicons name="pencil-outline" size={18} color={accent.color} />
                   </Pressable>
                   <Pressable
                     onPress={() => confirmDeleteCollection(col)}
@@ -279,7 +316,9 @@ export default function LibraryScreen() {
           }}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Ionicons name="folder-outline" size={38} color={colors.textTertiary} />
+              <View style={[styles.emptyIconCircle, { backgroundColor: accent.tint, borderColor: accent.borderSubtle }]}>
+                <Ionicons name="folder-outline" size={30} color={accent.color} />
+              </View>
               <Text style={styles.emptyTitle}>No collections yet</Text>
               <Text style={styles.emptyText}>
                 Create local folders to organize videos your way.
@@ -305,7 +344,7 @@ export default function LibraryScreen() {
           }
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: insets.bottom + 84 },
+            { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
           ]}
           ListHeaderComponent={
             incognitoMode ? (
@@ -319,10 +358,22 @@ export default function LibraryScreen() {
           }
           renderItem={({ item: entry }) => (
             <Pressable
-              style={({ pressed }) => [styles.historyRow, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.historyRow,
+                {
+                  backgroundColor: accent.surfaceTint,
+                  borderColor: accent.borderSubtle,
+                },
+                pressed && styles.pressed,
+              ]}
               onPress={() => openPlayer(entry.item)}
             >
-              <View style={styles.historyThumb}>
+              <View
+                style={[
+                  styles.historyThumb,
+                  { backgroundColor: accent.surfaceElevatedTint },
+                ]}
+              >
                 {entry.item.thumbnailUrl ? (
                   <Image
                     source={getThumbnailImageSource(
@@ -370,7 +421,9 @@ export default function LibraryScreen() {
           )}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Ionicons name="time-outline" size={38} color={colors.textTertiary} />
+              <View style={[styles.emptyIconCircle, { backgroundColor: accent.tint, borderColor: accent.borderSubtle }]}>
+                <Ionicons name="time-outline" size={30} color={accent.color} />
+              </View>
               <Text style={styles.emptyTitle}>No watch history</Text>
               <Text style={styles.emptyText}>
                 Videos you play outside Incognito mode appear here chronologically.
@@ -394,41 +447,54 @@ export default function LibraryScreen() {
         onRequestClose={() => setModalState(null)}
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setModalState(null)}>
-          <Pressable style={styles.modalCard} onPress={() => {}}>
-            <Text style={styles.modalTitle}>
-              {modalState?.mode === 'rename' ? 'Rename Collection' : 'New Collection'}
-            </Text>
-            <TextInput
-              value={collectionName}
-              onChangeText={setCollectionName}
-              placeholder="Collection name"
-              placeholderTextColor={colors.textTertiary}
-              style={styles.modalInput}
-              autoFocus
-              returnKeyType="done"
-              onSubmitEditing={submitCollectionModal}
-            />
-            <View style={styles.modalButtons}>
-              <Pressable
-                style={styles.modalCancelBtn}
-                onPress={() => setModalState(null)}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
+          <Pressable style={styles.modalCardWrap} onPress={() => {}}>
+            <LiquidGlassSurface
+              variant="regular"
+              borderRadius={radii.xl}
+              borderColor={accent.borderSubtle}
+              style={styles.modalCard}
+            >
+              <Text style={styles.modalTitle}>
+                {modalState?.mode === 'rename' ? 'Rename Collection' : 'New Collection'}
+              </Text>
+              <TextInput
+                value={collectionName}
+                onChangeText={setCollectionName}
+                placeholder="Collection name"
+                placeholderTextColor={colors.textTertiary}
                 style={[
-                  styles.modalSaveBtn,
-                  { backgroundColor: accent.color },
-                  !collectionName.trim() && styles.modalSaveDisabled,
+                  styles.modalInput,
+                  {
+                    backgroundColor: accent.surfaceTint,
+                    borderColor: accent.borderSubtle,
+                  },
                 ]}
-                onPress={submitCollectionModal}
-                disabled={!collectionName.trim()}
-              >
-                <Text style={[styles.modalSaveText, { color: accent.onAccent }]}>
-                  {modalState?.mode === 'rename' ? 'Save' : 'Create'}
-                </Text>
-              </Pressable>
-            </View>
+                autoFocus
+                returnKeyType="done"
+                onSubmitEditing={submitCollectionModal}
+              />
+              <View style={styles.modalButtons}>
+                <Pressable
+                  style={styles.modalCancelBtn}
+                  onPress={() => setModalState(null)}
+                >
+                  <Text style={styles.modalCancelText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.modalSaveBtn,
+                    { backgroundColor: accent.color },
+                    !collectionName.trim() && styles.modalSaveDisabled,
+                  ]}
+                  onPress={submitCollectionModal}
+                  disabled={!collectionName.trim()}
+                >
+                  <Text style={[styles.modalSaveText, { color: accent.onAccent }]}>
+                    {modalState?.mode === 'rename' ? 'Save' : 'Create'}
+                  </Text>
+                </Pressable>
+              </View>
+            </LiquidGlassSurface>
           </Pressable>
         </Pressable>
       </Modal>
@@ -450,22 +516,19 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontSize: 28,
+    ...typography.title1,
     fontWeight: '800',
-    letterSpacing: -0.5,
   },
   actionPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.md + 2,
     height: 36,
     borderRadius: radii.pill,
-    backgroundColor: colors.accent,
   },
   actionPillText: {
-    color: colors.textPrimary,
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '600',
   },
   clearBtn: {
@@ -475,7 +538,7 @@ const styles = StyleSheet.create({
   },
   clearBtnText: {
     color: colors.destructive,
-    fontSize: 15,
+    ...typography.subhead,
     fontWeight: '600',
   },
   segmentWrap: {
@@ -484,27 +547,24 @@ const styles = StyleSheet.create({
   },
   segmentedControl: {
     flexDirection: 'row',
-    padding: 3,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceElevated,
+    padding: 4,
+    gap: 2,
   },
   segmentBtn: {
     flex: 1,
-    height: 34,
-    borderRadius: radii.sm + 1,
+    height: 36,
+    borderRadius: radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentBtnActive: {
-    backgroundColor: '#3A3A3C',
-  },
   segmentText: {
     color: colors.textSecondary,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '600',
   },
   segmentTextActive: {
     color: colors.textPrimary,
+    fontWeight: '700',
   },
   listContent: {
     paddingHorizontal: spacing.lg,
@@ -520,44 +580,47 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxl,
     gap: spacing.sm,
   },
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
   emptyTitle: {
     color: colors.textPrimary,
-    fontSize: 17,
-    fontWeight: '600',
-    marginTop: spacing.xs,
+    ...typography.headline,
   },
   emptyText: {
     color: colors.textSecondary,
-    fontSize: 14,
+    ...typography.subhead,
     textAlign: 'center',
   },
   emptyBtn: {
     marginTop: spacing.md,
     paddingHorizontal: spacing.xl,
-    paddingVertical: 10,
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
     borderRadius: radii.pill,
-    backgroundColor: colors.accent,
   },
   emptyBtnText: {
-    color: colors.textPrimary,
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '600',
   },
   collectionCard: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.sm,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     marginBottom: spacing.md,
   },
   collectionThumb: {
     width: 78,
     height: 52,
     borderRadius: radii.sm,
-    backgroundColor: colors.surface,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -572,12 +635,11 @@ const styles = StyleSheet.create({
   },
   collectionName: {
     color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.headline,
   },
   collectionCount: {
     color: colors.textSecondary,
-    fontSize: 12,
+    ...typography.caption1,
     marginTop: 2,
     ...tabularNums,
   },
@@ -598,11 +660,13 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radii.md,
     backgroundColor: colors.incognitoTint,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(191, 90, 242, 0.35)',
     marginBottom: spacing.md,
   },
   incognitoText: {
     color: colors.incognito,
-    fontSize: 13,
+    ...typography.footnote,
     fontWeight: '500',
   },
   historyRow: {
@@ -610,16 +674,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.md,
     padding: spacing.sm,
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   historyThumb: {
     width: 112,
     height: 63,
     borderRadius: radii.sm,
-    backgroundColor: colors.surfaceElevated,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -635,7 +696,7 @@ const styles = StyleSheet.create({
   },
   durationSmallText: {
     color: colors.textPrimary,
-    fontSize: 10,
+    ...typography.caption2,
     fontWeight: '600',
     ...tabularNums,
   },
@@ -645,13 +706,12 @@ const styles = StyleSheet.create({
   },
   historyTitle: {
     color: colors.textPrimary,
-    fontSize: 14,
+    ...typography.subhead,
     fontWeight: '600',
-    lineHeight: 18,
   },
   historySub: {
     color: colors.textSecondary,
-    fontSize: 12,
+    ...typography.caption1,
     marginTop: 4,
   },
   modalBackdrop: {
@@ -661,29 +721,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.xl,
   },
+  modalCardWrap: {
+    width: '100%',
+  },
   modalCard: {
     width: '100%',
-    borderRadius: radii.xl,
-    backgroundColor: colors.surfaceElevated,
     padding: spacing.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
   },
   modalTitle: {
     color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
+    ...typography.title3,
     marginBottom: spacing.md,
   },
   modalInput: {
-    height: 44,
+    height: 46,
     borderRadius: radii.md,
-    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
     color: colors.textPrimary,
     paddingHorizontal: spacing.md,
-    fontSize: 16,
+    ...typography.callout,
     marginBottom: spacing.lg,
   },
   modalButtons: {
@@ -693,28 +749,26 @@ const styles = StyleSheet.create({
   },
   modalCancelBtn: {
     paddingHorizontal: spacing.lg,
-    height: 40,
+    minHeight: MIN_TOUCH_TARGET,
     borderRadius: radii.pill,
     justifyContent: 'center',
   },
   modalCancelText: {
     color: colors.textSecondary,
-    fontSize: 15,
+    ...typography.subhead,
     fontWeight: '600',
   },
   modalSaveBtn: {
     paddingHorizontal: spacing.xl,
-    height: 40,
+    minHeight: MIN_TOUCH_TARGET,
     borderRadius: radii.pill,
-    backgroundColor: colors.accent,
     justifyContent: 'center',
   },
   modalSaveDisabled: {
     opacity: 0.4,
   },
   modalSaveText: {
-    color: colors.textPrimary,
-    fontSize: 15,
+    ...typography.subhead,
     fontWeight: '600',
   },
   pressed: {
