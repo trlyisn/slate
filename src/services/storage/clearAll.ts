@@ -1,0 +1,17 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { clearPin } from '@/services/security/pin';
+import { LIBRARY_STORAGE_KEY, SETTINGS_STORAGE_KEY } from '@/store/storage';
+import { useLibraryStore } from '@/store/useLibraryStore';
+import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
+
+export async function clearAllLocalData(): Promise<void> {
+  await Promise.all([
+    AsyncStorage.multiRemove([LIBRARY_STORAGE_KEY, SETTINGS_STORAGE_KEY]),
+    clearPin(),
+  ]);
+  useLibraryStore.getState().resetAll();
+  useSettingsStore.getState().resetAll();
+  usePlayerCacheStore.getState().clear();
+}

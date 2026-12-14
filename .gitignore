@@ -36,6 +36,10 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# generated native folders
+# builds & generated native folders
 /ios
 /android
+/build
+*.ipa
+*.xcarchive
+/coverage

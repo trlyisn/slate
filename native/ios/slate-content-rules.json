@@ -1,0 +1,51 @@
+[
+  {
+    "trigger": {
+      "url-filter": ".*",
+      "load-type": ["third-party"],
+      "resource-type": ["popup"]
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/]*\\.)?(exoclick\\.com|exosrv\\.com|exdynsrv\\.com|realsrv\\.com|magsrv\\.com|pemsrv\\.com|tsyndicate\\.com|trafficjunky\\.(net|com)|trafficstars\\.com|juicyads\\.com|popads\\.net|popcash\\.net|propellerads\\.com|hilltopads\\.net|adsterra\\.com|clickadu\\.com|adxpansion\\.com|ero-advertising\\.com|doubleclick\\.net|googlesyndication\\.com|googletagmanager\\.com|google-analytics\\.com|crakrevenue\\.com|a-ads\\.com|adtng\\.com|adsco\\.re|onclickalgo\\.com|onclkds\\.com|pushame\\.com|stripchat\\.com|chaturbate\\.com|livejasmin\\.com|bongacams\\.com|cam4\\.com)(/|$|:)",
+      "load-type": ["third-party"],
+      "resource-type": ["script", "raw", "popup", "document", "image", "style-sheet"]
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://[^/]*(doubleclick|exosrv|exoclick|realsrv|popunder|popads|vast\\.php|adserver|adsystem|trackclick|clk\\.php)",
+      "load-type": ["third-party"],
+      "resource-type": ["script", "raw", "popup", "document"]
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": ".*",
+      "if-domain": ["*eporner.com"]
+    },
+    "action": {
+      "type": "css-display-none",
+      "selector": "iframe[src*='ads'], iframe[src*='exoclick'], iframe[src*='realsrv'], iframe[src*='trafficjunky'], iframe[src*='juicyads'], .ad-overlay, .ads-overlay, .video-ad, .vast-blocker, .exo-ipp, .popunder, .ad-banner, .ad-box, .player-ad, .overlay-ad, [id*='exoclick'], [class*='ad-banner'], [class*='sponsor-']"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": ".*"
+    },
+    "action": {
+      "type": "css-display-none",
+      "selector": "iframe[src*='doubleclick'], iframe[src*='googlesyndication'], .adsbygoogle, [data-ad-slot], [id^='div-gpt-ad']"
+    }
+  }
+]

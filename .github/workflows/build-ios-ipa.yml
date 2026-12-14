@@ -1,0 +1,132 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: 'iOS Home Screen display name'
+        required: false
+        default: 'Slate'
+        type: string
+      bundle_id:
+        description: 'iOS bundle identifier'
+        required: false
+        default: 'com.personal.slate'
+        type: string
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run typecheck
+        run: npm run typecheck
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Cache CocoaPods downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: ${{ runner.os }}-pods-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-pods-
+
+      - name: Record Xcode & Node environment
+        run: |
+          xcodebuild -version
+          echo "NODE_BINARY=$(command -v node)" >> "$GITHUB_ENV"
+
+      - name: Run Expo Prebuild (iOS)
+        env:
+          APP_NAME: ${{ inputs.app_name || 'Slate' }}
+          BUNDLE_ID: ${{ inputs.bundle_id || 'com.personal.slate' }}
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Install CocoaPods
+        run: |
+          cd ios
+          pod install --repo-update
+
+      - name: Build unsigned Release .app (iphoneos)
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          WORKSPACES=(ios/*.xcworkspace)
+          if [ ${#WORKSPACES[@]} -eq 0 ]; then
+            echo "Error: No .xcworkspace found in ios/"
+            exit 1
+          fi
+          WORKSPACE_PATH="${WORKSPACES[0]}"
+          WORKSPACE="$(basename "$WORKSPACE_PATH")"
+          SCHEME="${WORKSPACE%.xcworkspace}"
+          echo "Workspace: $WORKSPACE"
+          echo "Scheme: $SCHEME"
+
+          xcodebuild build \
+            -workspace "$WORKSPACE_PATH" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$PWD/build/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS=""
+
+      - name: Verify bundle & package app-unsigned.ipa
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          APPS=(build/DerivedData/Build/Products/Release-iphoneos/*.app)
+          if [ ${#APPS[@]} -eq 0 ]; then
+            echo "Error: Compiled .app not found in DerivedData/Build/Products/Release-iphoneos"
+            exit 1
+          fi
+          APP_PATH="${APPS[0]}"
+          echo "Found app bundle: $APP_PATH"
+
+          if [ ! -f "$APP_PATH/main.jsbundle" ]; then
+            echo "Error: main.jsbundle is missing inside $APP_PATH"
+            ls -la "$APP_PATH"
+            exit 1
+          fi
+
+          if [ ! -f "$APP_PATH/slate-content-rules.json" ]; then
+            echo "Error: slate-content-rules.json is missing inside $APP_PATH"
+            ls -la "$APP_PATH"
+            exit 1
+          fi
+
+          rm -rf Payload app-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry app-unsigned.ipa Payload
+          rm -rf Payload
+
+          ls -lh app-unsigned.ipa
+          test -s app-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: slate-unsigned-ipa
+          path: app-unsigned.ipa
+          if-no-files-found: error
