@@ -17,15 +17,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuroraBackground } from '@/components/AuroraBackground';
 import { CollectionSheet } from '@/components/CollectionSheet';
+import { FullscreenPhotoViewer } from '@/components/FullscreenPhotoViewer';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
+import { PhotoTile } from '@/components/PhotoTile';
 import { VideoCard } from '@/components/VideoCard';
 import {
   getDisplayCollectionName,
   getDisplayThumbnailSource,
   getDisplayTitle,
 } from '@/services/privacy/kittenMode';
+import type { PhotoItem } from '@/services/providers/realbooru';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { type MediaCollection, useLibraryStore } from '@/store/useLibraryStore';
+import { usePhotosStore } from '@/store/usePhotosStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -41,6 +45,7 @@ import {
 import { useAccent } from '@/theme/useAccent';
 import { formatRelativeTime } from '@/utils/format';
 
+type MediaTab = 'videos' | 'photos';
 type Segment = 'saved' | 'collections' | 'history';
 
 const SEGMENTS: { key: Segment; label: string }[] = [
@@ -56,7 +61,13 @@ export default function LibraryScreen() {
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
+  const [mediaTab, setMediaTab] = useState<MediaTab>('videos');
   const [segment, setSegment] = useState<Segment>('saved');
+  const [photoViewerState, setPhotoViewerState] = useState<{
+    index: number;
+    session: number;
+    token: number;
+  } | null>(null);
   const [collectionState, setCollectionState] = useState<{
     item: MediaItem | null;
     session: number;
@@ -87,6 +98,8 @@ export default function LibraryScreen() {
   const deleteCollection = useLibraryStore((s) => s.deleteCollection);
   const clearHistory = useLibraryStore((s) => s.clearHistory);
   const putCachedItem = usePlayerCacheStore((s) => s.put);
+  const favoritePhotos = usePhotosStore((s) => s.favoritePhotos);
+  const setPendingSearchTag = usePhotosStore((s) => s.setPendingSearchTag);
 
   const bookmarkSet = useMemo(
     () => new Set(bookmarks.map((b) => getMediaKey(b.providerId, b.id))),
@@ -154,63 +167,165 @@ export default function LibraryScreen() {
       <AuroraBackground />
       <View style={styles.header}>
         <Text style={styles.title}>Library</Text>
-        {segment === 'collections' ? (
-          <Pressable
-            onPress={openCreateModal}
-            style={({ pressed }) => [
-              styles.actionPill,
-              { backgroundColor: accent.color },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Ionicons name="add" size={18} color={accent.onAccent} />
-            <Text style={[styles.actionPillText, { color: accent.onAccent }]}>New</Text>
-          </Pressable>
-        ) : segment === 'history' && history.length > 0 ? (
-          <Pressable
-            onPress={confirmClearHistory}
-            style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.clearBtnText}>Clear</Text>
-          </Pressable>
-        ) : null}
+        <View style={styles.headerActions}>
+          {mediaTab === 'videos' && segment === 'collections' ? (
+            <Pressable
+              onPress={openCreateModal}
+              style={({ pressed }) => [
+                styles.actionPill,
+                { backgroundColor: accent.color },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons name="add" size={18} color={accent.onAccent} />
+              <Text style={[styles.actionPillText, { color: accent.onAccent }]}>New</Text>
+            </Pressable>
+          ) : mediaTab === 'videos' && segment === 'history' && history.length > 0 ? (
+            <Pressable
+              onPress={confirmClearHistory}
+              style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.clearBtnText}>Clear</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
-      <View style={styles.segmentWrap}>
-        <LiquidGlassSurface variant="regular" borderRadius={radii.md} style={styles.segmentedControl}>
-          {SEGMENTS.map((seg) => {
-            const active = segment === seg.key;
+      <View style={styles.mediaSwitchWrap}>
+        <View style={styles.mediaSwitchRow}>
+          {(['videos', 'photos'] as const).map((tab) => {
+            const active = mediaTab === tab;
+            const count = tab === 'photos' ? favoritePhotos.length : bookmarks.length;
             return (
               <Pressable
-                key={seg.key}
-                style={[
-                  styles.segmentBtn,
-                  active && {
-                    backgroundColor: accent.tintStrong,
-                    borderWidth: StyleSheet.hairlineWidth,
-                    borderColor: accent.borderStrong,
-                  },
-                ]}
+                key={tab}
                 onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setSegment(seg.key);
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                  setMediaTab(tab);
                 }}
+                style={({ pressed }) => [
+                  styles.mediaPill,
+                  active
+                    ? {
+                        backgroundColor: accent.tintStrong,
+                        borderColor: accent.borderStrong,
+                      }
+                    : styles.mediaPillIdle,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
               >
+                <Ionicons
+                  name={tab === 'videos' ? 'play-circle-outline' : 'images-outline'}
+                  size={15}
+                  color={active ? accent.color : colors.textSecondary}
+                />
                 <Text
                   style={[
-                    styles.segmentText,
-                    active && styles.segmentTextActive,
+                    styles.mediaPillText,
+                    active && { color: colors.textPrimary, fontWeight: '700' },
                   ]}
                 >
-                  {seg.label}
+                  {tab === 'videos' ? 'Videos' : 'Photos'}
+                  {count > 0 ? ` (${count})` : ''}
                 </Text>
               </Pressable>
             );
           })}
-        </LiquidGlassSurface>
+        </View>
       </View>
 
-      {segment === 'saved' ? (
+      {mediaTab === 'videos' ? (
+        <View style={styles.segmentWrap}>
+          <LiquidGlassSurface variant="regular" borderRadius={radii.md} style={styles.segmentedControl}>
+            {SEGMENTS.map((seg) => {
+              const active = segment === seg.key;
+              return (
+                <Pressable
+                  key={seg.key}
+                  style={[
+                    styles.segmentBtn,
+                    active && {
+                      backgroundColor: accent.tintStrong,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: accent.borderStrong,
+                    },
+                  ]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    setSegment(seg.key);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      active && styles.segmentTextActive,
+                    ]}
+                  >
+                    {seg.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </LiquidGlassSurface>
+        </View>
+      ) : null}
+
+      {mediaTab === 'photos' ? (
+        <FlatList
+          key="library-photos-2col"
+          data={favoritePhotos}
+          numColumns={2}
+          keyExtractor={(item: PhotoItem) => item.id}
+          columnWrapperStyle={styles.gridRow}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
+          ]}
+          renderItem={({ item, index }) => (
+            <PhotoTile
+              photo={item}
+              columns={2}
+              bookmarked
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                setPhotoViewerState({
+                  index,
+                  session: lockSessionId,
+                  token: Date.now(),
+                });
+              }}
+            />
+          )}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <View
+                style={[
+                  styles.emptyIconCircle,
+                  { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
+                ]}
+              >
+                <Ionicons name="images-outline" size={30} color={accent.color} />
+              </View>
+              <Text style={styles.emptyTitle}>No saved photos</Text>
+              <Text style={styles.emptyText}>
+                Open any photo in the Photos tab and tap bookmark to keep it here on-device.
+              </Text>
+              <Pressable
+                style={[styles.emptyBtn, { backgroundColor: accent.color }]}
+                onPress={() => router.navigate('/photos')}
+              >
+                <Text style={[styles.emptyBtnText, { color: accent.onAccent }]}>
+                  Browse Photos
+                </Text>
+              </Pressable>
+            </View>
+          }
+        />
+      ) : null}
+
+      {mediaTab === 'videos' && segment === 'saved' ? (
         <FlatList
           key={layoutMode}
           data={bookmarks}
@@ -247,7 +362,7 @@ export default function LibraryScreen() {
         />
       ) : null}
 
-      {segment === 'collections' ? (
+      {mediaTab === 'videos' && segment === 'collections' ? (
         <FlatList
           data={collections}
           keyExtractor={(item) => item.id}
@@ -355,7 +470,7 @@ export default function LibraryScreen() {
         />
       ) : null}
 
-      {segment === 'history' ? (
+      {mediaTab === 'videos' && segment === 'history' ? (
         <FlatList
           data={history}
           keyExtractor={(entry) =>
@@ -456,6 +571,19 @@ export default function LibraryScreen() {
         />
       ) : null}
 
+      <FullscreenPhotoViewer
+        key={photoViewerState ? `lib_viewer_${photoViewerState.token}` : 'lib_viewer_closed'}
+        photos={favoritePhotos}
+        initialIndex={photoViewerState?.index ?? 0}
+        visible={photoViewerState !== null}
+        openedSession={photoViewerState?.session ?? -1}
+        onClose={() => setPhotoViewerState(null)}
+        onSelectTag={(tag) => {
+          setPendingSearchTag(tag);
+          router.navigate('/photos');
+        }}
+      />
+
       <CollectionSheet
         key={collectionState.session}
         item={collectionState.session === lockSessionId ? collectionState.item : null}
@@ -536,7 +664,38 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm + 2,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  mediaSwitchWrap: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
+  },
+  mediaSwitchRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  mediaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 34,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+  },
+  mediaPillIdle: {
+    backgroundColor: colors.glassSurface,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+  },
+  mediaPillText: {
+    color: colors.textSecondary,
+    ...typography.footnote,
+    fontWeight: '600',
+    ...tabularNums,
   },
   title: {
     color: colors.textPrimary,

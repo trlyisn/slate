@@ -14,6 +14,7 @@ type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 const ROUTE_ICONS: Record<string, { active: IoniconName; inactive: IoniconName }> = {
   index: { active: 'play-circle', inactive: 'play-circle-outline' },
+  photos: { active: 'images', inactive: 'images-outline' },
   search: { active: 'search', inactive: 'search-outline' },
   library: { active: 'bookmark', inactive: 'bookmark-outline' },
   settings: { active: 'settings', inactive: 'settings-outline' },
@@ -21,6 +22,7 @@ const ROUTE_ICONS: Record<string, { active: IoniconName; inactive: IoniconName }
 
 const ROUTE_LABELS: Record<string, string> = {
   index: 'Feed',
+  photos: 'Photos',
   search: 'Search',
   library: 'Library',
   settings: 'Settings',

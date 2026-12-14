@@ -1,4 +1,5 @@
 const REDTUBE_REFERER = 'https://embed.redtube.com/';
+const REALBOORU_REFERER = 'https://realbooru.com/';
 
 export interface ThumbnailImageSource {
   uri: string;
@@ -6,8 +7,8 @@ export interface ThumbnailImageSource {
 }
 
 /**
- * RedTube's modern `pix-cdn77.rdtcdn.com` poster CDN rejects hotlinks without
- * a RedTube Referer header (HTTP 403), and legacy `ei-ph.rdtcdn.com` accepts it.
+ * RedTube's `pix-cdn77.rdtcdn.com` poster CDN and Realbooru's image/thumbnail CDN
+ * require matching Referer headers to avoid hotlink rejections.
  */
 export function getThumbnailImageSource(
   uri: string,
@@ -16,13 +17,21 @@ export function getThumbnailImageSource(
   if (providerId === 'redtube') {
     return { uri, headers: { Referer: REDTUBE_REFERER } };
   }
+  if (providerId === 'realbooru') {
+    return { uri, headers: { Referer: REALBOORU_REFERER } };
+  }
   try {
     const host = new URL(uri).hostname.toLowerCase();
     if (host === 'rdtcdn.com' || host.endsWith('.rdtcdn.com')) {
       return { uri, headers: { Referer: REDTUBE_REFERER } };
+    }
+    if (host === 'realbooru.com' || host.endsWith('.realbooru.com')) {
+      return { uri, headers: { Referer: REALBOORU_REFERER } };
     }
   } catch {
     // Non-URL or relative URI — return without extra headers
   }
   return { uri };
 }
+
+export const getPhotoImageSource = getThumbnailImageSource;
