@@ -8,6 +8,11 @@ import {
   MAX_QUERY_MUTED_TAGS,
   normalizeMutedTag,
 } from '@/services/privacy/tagBlacklist';
+import {
+  getRealbooruUnifiedFilterTokens,
+  matchesUnifiedPhotoFilter,
+  type UnifiedContentFilter,
+} from '@/services/privacy/unifiedContentFilter';
 import type {
   PhotoItem,
   PhotoSearchParams,
@@ -48,6 +53,7 @@ export function buildRealbooruTagsQuery(
   rawTags?: string,
   mutedTags?: readonly string[],
   photoContentFilter?: PhotoContentFilter,
+  unifiedContentFilter?: UnifiedContentFilter,
 ): string {
   const userTokens = (rawTags ?? '')
     .trim()
@@ -65,7 +71,28 @@ export function buildRealbooruTagsQuery(
     }
   }
 
-  if (photoContentFilter !== undefined) {
+  if (unifiedContentFilter !== undefined) {
+    const hasUserQuery = userTokens.some((token) => !token.startsWith('-'));
+    const { include, exclude } = getRealbooruUnifiedFilterTokens(
+      unifiedContentFilter,
+      hasUserQuery,
+    );
+    for (const token of include) {
+      const key = token.toLowerCase();
+      if (!seen.has(key) && !seen.has(`-${key}`)) {
+        seen.add(key);
+        combined.push(token);
+      }
+    }
+    for (const negToken of exclude) {
+      const key = negToken.toLowerCase();
+      const positive = key.slice(1);
+      if (!seen.has(positive) && !seen.has(key)) {
+        seen.add(key);
+        combined.push(negToken);
+      }
+    }
+  } else if (photoContentFilter !== undefined) {
     const hasUserQuery = userTokens.some((token) => !token.startsWith('-'));
     const { include, exclude } = getRealbooruContentFilterTokens(
       photoContentFilter,
@@ -322,13 +349,21 @@ export async function fetchRealbooruPhotos(
   const mutedTags = params.mutedTags ?? [];
   const contentFilter: PhotoContentFilter = params.photoContentFilter ?? 'straight-sapphic';
   const strictShield = params.strictPhotoShield ?? true;
-  const effectiveTags = buildRealbooruTagsQuery(params.tags, mutedTags, contentFilter);
+  const unifiedFilter = params.unifiedContentFilter;
+  const effectiveTags = buildRealbooruTagsQuery(
+    params.tags,
+    mutedTags,
+    unifiedFilter ? undefined : contentFilter,
+    unifiedFilter,
+  );
 
   const applyFilters = (list: PhotoItem[]): PhotoItem[] =>
-    filterMutedPhotos(
-      list.filter((item) => matchesPhotoContentFilter(item, contentFilter, strictShield)),
-      mutedTags,
-    );
+    unifiedFilter
+      ? list.filter((item) => matchesUnifiedPhotoFilter(item, unifiedFilter, mutedTags))
+      : filterMutedPhotos(
+          list.filter((item) => matchesPhotoContentFilter(item, contentFilter, strictShield)),
+          mutedTags,
+        );
 
   if (!dapiKnownOffline) {
     const apiUrl =

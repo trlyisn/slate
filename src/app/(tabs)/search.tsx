@@ -26,14 +26,20 @@ import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { MatrixRainOverlay } from '@/components/MatrixRainOverlay';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
+import { UnifiedContentFilterSheet } from '@/components/UnifiedContentFilterSheet';
 import { VideoCard } from '@/components/VideoCard';
 import { detectSearchEasterEgg } from '@/services/easterEggs/searchTricks';
 import {
-  getDisplayContentPreferenceLabel,
   getDisplayProviderName,
   getDisplayTag,
 } from '@/services/privacy/kittenMode';
-import { filterMutedMediaItems } from '@/services/privacy/tagBlacklist';
+import {
+  deriveVideoContentPreference,
+  filterUnifiedVideos,
+  getUnifiedFilterSummary,
+  isDefaultUnifiedContentFilter,
+  serializeUnifiedContentFilter,
+} from '@/services/privacy/unifiedContentFilter';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
 import {
   getMediaKey,
@@ -65,8 +71,16 @@ export default function SearchScreen() {
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const mutedTags = useSettingsStore((s) => s.mutedTags);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
-  const contentPreference = useSettingsStore((s) => s.contentPreference);
-  const setContentPreference = useSettingsStore((s) => s.setContentPreference);
+  const contentFilter = useSettingsStore((s) => s.contentFilter);
+  const resetContentFilter = useSettingsStore((s) => s.resetContentFilter);
+  const contentPreference = useMemo(
+    () => deriveVideoContentPreference(contentFilter),
+    [contentFilter],
+  );
+  const contentFilterKey = useMemo(
+    () => serializeUnifiedContentFilter(contentFilter),
+    [contentFilter],
+  );
 
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
@@ -107,8 +121,8 @@ export default function SearchScreen() {
 
   const [items, setItems] = useState<MediaItem[]>([]);
   const visibleItems = useMemo(
-    () => filterMutedMediaItems(items, mutedTags),
-    [items, mutedTags],
+    () => filterUnifiedVideos(items, contentFilter, mutedTags),
+    [items, contentFilter, mutedTags],
   );
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
@@ -119,6 +133,7 @@ export default function SearchScreen() {
     item: MediaItem | null;
     session: number;
   }>({ item: null, session: -1 });
+  const [filterSession, setFilterSession] = useState<number | null>(null);
   const [loadedKey, setLoadedKey] = useState('');
   const [showScrollTop, setShowScrollTop] = useState(false);
 
@@ -130,7 +145,7 @@ export default function SearchScreen() {
   const requestIdRef = useRef(0);
   const flatListRef = useRef<FlatList<MediaItem>>(null);
   const searchKey = submittedQuery
-    ? `${provider.id}|${submittedQuery}|${effectiveSort}|${hdOnly}|${contentPreference}`
+    ? `${provider.id}|${submittedQuery}|${effectiveSort}|${hdOnly}|${contentFilterKey}`
     : '';
   const isRefreshingSearch = Boolean(submittedQuery) && (loading || loadedKey !== searchKey);
 
@@ -194,7 +209,7 @@ export default function SearchScreen() {
         : provider;
       const targetSort = opts?.sort ?? effectiveSort;
       const targetHd = opts?.hdOnly ?? hdOnly;
-      const reqKey = `${targetProvider.id}|${trimmed}|${targetSort}|${targetHd}|${contentPreference}`;
+      const reqKey = `${targetProvider.id}|${trimmed}|${targetSort}|${targetHd}|${contentFilterKey}`;
       if (append) setLoadingMore(true);
       else setLoading(true);
       setError(null);
@@ -231,7 +246,7 @@ export default function SearchScreen() {
         }
       }
     },
-    [provider, effectiveSort, hdOnly, contentPreference],
+    [provider, effectiveSort, hdOnly, contentPreference, contentFilterKey],
   );
 
   useEffect(() => {
@@ -390,28 +405,36 @@ export default function SearchScreen() {
         />
       </View>
 
-      {contentPreference !== 'standard' ? (
+      {!isDefaultUnifiedContentFilter(contentFilter) ? (
         <View
           style={[
             styles.contentFilterBanner,
             { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
           ]}
         >
-          <View style={styles.contentFilterLeft}>
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setFilterSession(lockSessionId);
+            }}
+            style={styles.contentFilterLeft}
+            accessibilityRole="button"
+            accessibilityLabel="Open content filter"
+          >
             <Ionicons name="funnel" size={13} color={accent.color} />
             <Text style={[styles.contentFilterText, { color: accent.color }]}>
-              Filter: {getDisplayContentPreferenceLabel(contentPreference, kittenMode)}
+              {getUnifiedFilterSummary(contentFilter, kittenMode)}
             </Text>
-          </View>
+          </Pressable>
           <Pressable
             onPress={() => {
               Haptics.selectionAsync().catch(() => {});
               setError(null);
-              setContentPreference('standard');
+              resetContentFilter();
             }}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={`Reset content filter to ${getDisplayContentPreferenceLabel('standard', kittenMode)}`}
+            accessibilityLabel="Reset content filter"
           >
             <Text style={styles.contentFilterReset}>Reset</Text>
           </Pressable>
@@ -592,7 +615,7 @@ export default function SearchScreen() {
               <Ionicons name="search-outline" size={34} color={colors.textTertiary} />
               <Text style={styles.stateText}>
                 {items.length > 0 && visibleItems.length === 0
-                  ? 'All matching videos were hidden by your Muted Tags.'
+                  ? 'All matching videos were hidden by your Content Filter or Blocked Tags.'
                   : `No results for “${submittedDisplayQuery || submittedQuery}”`}
               </Text>
             </View>
@@ -638,6 +661,12 @@ export default function SearchScreen() {
         item={collectionState.session === lockSessionId ? collectionState.item : null}
         visible={collectionState.item !== null && collectionState.session === lockSessionId}
         onClose={() => setCollectionState({ item: null, session: -1 })}
+      />
+
+      <UnifiedContentFilterSheet
+        visible={filterSession !== null}
+        openedSession={filterSession ?? -1}
+        onClose={() => setFilterSession(null)}
       />
     </Animated.View>
   );

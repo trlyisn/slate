@@ -9,6 +9,13 @@ import {
   type PhotoContentFilter,
 } from '@/services/privacy/photoContentFilter';
 import { filterMutedPhotos } from '@/services/privacy/tagBlacklist';
+import {
+  getRedgifsLoopUnifiedTag,
+  getRedgifsUnifiedFilterTag,
+  matchesUnifiedLoopFilter,
+  matchesUnifiedPhotoFilter,
+  type UnifiedContentFilter,
+} from '@/services/privacy/unifiedContentFilter';
 import { REDGIFS_REFERER, REDGIFS_USER_AGENT } from '@/utils/imageSource';
 import {
   getPhotoKey,
@@ -105,6 +112,7 @@ export interface LoopSearchParams {
   order?: LoopOrderOption;
   filterPrefs?: LoopFilterPreferences;
   globalMutedTags?: readonly string[];
+  unifiedContentFilter?: UnifiedContentFilter;
 }
 
 export interface LoopSearchResult {
@@ -337,6 +345,7 @@ export function buildRedgifsTagsParam(
   rawTags?: string,
   contentPreference?: ContentPreference,
   photoContentFilter?: PhotoContentFilter,
+  unifiedContentFilter?: UnifiedContentFilter,
 ): string {
   const seen = new Set<string>();
   const combined: string[] = [];
@@ -359,11 +368,13 @@ export function buildRedgifsTagsParam(
   }
 
   const prefTag =
-    photoContentFilter !== undefined
-      ? getRedgifsContentFilterTag(photoContentFilter, combined.length > 0)
-      : contentPreference
-        ? CONTENT_PREF_TAG_MAP[contentPreference]
-        : undefined;
+    unifiedContentFilter !== undefined
+      ? getRedgifsUnifiedFilterTag(unifiedContentFilter, combined.length > 0)
+      : photoContentFilter !== undefined
+        ? getRedgifsContentFilterTag(photoContentFilter, combined.length > 0)
+        : contentPreference
+          ? CONTENT_PREF_TAG_MAP[contentPreference]
+          : undefined;
 
   if (prefTag) {
     const key = prefTag.toLowerCase();
@@ -451,10 +462,12 @@ export async function fetchRedgifsPhotos(
   const mutedTags = params.mutedTags ?? [];
   const contentFilter: PhotoContentFilter = params.photoContentFilter ?? 'straight-sapphic';
   const strictShield = params.strictPhotoShield ?? true;
+  const unifiedFilter = params.unifiedContentFilter;
   const tagsParam = buildRedgifsTagsParam(
     params.tags,
     params.contentPreference,
-    contentFilter,
+    unifiedFilter ? undefined : contentFilter,
+    unifiedFilter,
   );
 
   const fetchSingleType = async (
@@ -462,8 +475,10 @@ export async function fetchRedgifsPhotos(
     count: number,
   ): Promise<{ items: PhotoItem[]; hasMore: boolean }> => {
     // Over-fetch when filtering so Straight / Sapphic grids still stay full
-    const fetchCount =
-      contentFilter === 'all' ? count : Math.min(60, Math.max(count * 2, 36));
+    const isAllMode = unifiedFilter
+      ? unifiedFilter.audience === 'all'
+      : contentFilter === 'all';
+    const fetchCount = isAllMode ? count : Math.min(60, Math.max(count * 2, 36));
     const query =
       `/gifs/search?order=${encodeURIComponent(order)}` +
       `&count=${fetchCount}&page=${apiPage}&type=${typeCode}` +
@@ -475,12 +490,14 @@ export async function fetchRedgifsPhotos(
     for (const raw of rawList) {
       const normalized = normalizeRedgifsItem(raw);
       if (!normalized) continue;
-      if (
-        !matchesPhotoContentFilter(normalized, contentFilter, strictShield, {
-          sexuality: parseStringArray(raw.sexuality),
-          niches: parseStringArray(raw.niches),
-        })
-      ) {
+      const meta = {
+        sexuality: parseStringArray(raw.sexuality),
+        niches: parseStringArray(raw.niches),
+      };
+      const matches = unifiedFilter
+        ? matchesUnifiedPhotoFilter(normalized, unifiedFilter, undefined, meta)
+        : matchesPhotoContentFilter(normalized, contentFilter, strictShield, meta);
+      if (!matches) {
         continue;
       }
       items.push(normalized);
@@ -641,7 +658,14 @@ export async function fetchRedgifsLoops(
   const fetchCount = Math.min(60, Math.max(requestedCount * 2, 36));
   const order: LoopOrderOption = params.order ?? 'trending';
   const filterPrefs = params.filterPrefs ?? DEFAULT_LOOP_FILTER_PREFERENCES;
-  const tagsParam = buildRedgifsTagsParam(params.query);
+  const unifiedFilter = params.unifiedContentFilter;
+  let tagsParam = buildRedgifsTagsParam(params.query);
+  if (unifiedFilter && !tagsParam) {
+    const unifiedTag = getRedgifsLoopUnifiedTag(unifiedFilter, Boolean(params.query?.trim()));
+    if (unifiedTag) {
+      tagsParam = unifiedTag;
+    }
+  }
 
   // Always pass `type=g` (RedGIFs v2 returns HTTP 500 for `order=trending` without `type=`)
   // and `tags=` (RedGIFs v2 ignores `search_text=`).
@@ -657,12 +681,14 @@ export async function fetchRedgifsLoops(
   for (const raw of rawList) {
     const normalized = normalizeRedgifsLoop(raw);
     if (!normalized) continue;
-    if (
-      !matchesLoopFilter(normalized, filterPrefs, params.globalMutedTags, {
-        sexuality: parseStringArray(raw.sexuality),
-        niches: parseStringArray(raw.niches),
-      })
-    ) {
+    const meta = {
+      sexuality: parseStringArray(raw.sexuality),
+      niches: parseStringArray(raw.niches),
+    };
+    const matches = unifiedFilter
+      ? matchesUnifiedLoopFilter(normalized, unifiedFilter, params.globalMutedTags, meta)
+      : matchesLoopFilter(normalized, filterPrefs, params.globalMutedTags, meta);
+    if (!matches) {
       continue;
     }
     items.push(normalized);

@@ -19,13 +19,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuroraSearchBar } from '@/components/AuroraSearchBar';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
-import { LoopFilterSheet } from '@/components/LoopFilterSheet';
 import { LoopSlide } from '@/components/LoopSlide';
+import { UnifiedContentFilterSheet } from '@/components/UnifiedContentFilterSheet';
 import { getDisplayTag } from '@/services/privacy/kittenMode';
 import {
-  countActiveLoopFilterOverrides,
-  matchesLoopFilter,
-} from '@/services/privacy/loopContentFilter';
+  countUnifiedFilterCustomizations,
+  matchesUnifiedLoopFilter,
+  serializeUnifiedContentFilter,
+} from '@/services/privacy/unifiedContentFilter';
 import {
   fetchRedgifsLoops,
   LOOP_ORDER_OPTIONS,
@@ -56,6 +57,7 @@ export default function LoopsScreen() {
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const mutedTags = useSettingsStore((s) => s.mutedTags);
+  const contentFilter = useSettingsStore((s) => s.contentFilter);
 
   const favoriteLoops = useLoopsStore((s) => s.favoriteLoops);
   const recentLoopTags = useLoopsStore((s) => s.recentLoopTags);
@@ -63,7 +65,6 @@ export default function LoopsScreen() {
   const hdQuality = useLoopsStore((s) => s.hdQuality);
   const contentFit = useLoopsStore((s) => s.contentFit);
   const order = useLoopsStore((s) => s.order);
-  const filterPrefs = useLoopsStore((s) => s.filterPrefs);
   const pendingSearchTag = useLoopsStore((s) => s.pendingSearchTag);
 
   const toggleFavoriteLoop = useLoopsStore((s) => s.toggleFavoriteLoop);
@@ -116,22 +117,30 @@ export default function LoopsScreen() {
     [favoriteLoops],
   );
 
+  // One-time migration: fold any legacy loop-only blocked tags into global Blocked Tags.
+  useEffect(() => {
+    const legacyBlocked = useLoopsStore.getState().filterPrefs.blockedTags;
+    if (legacyBlocked.length > 0) {
+      useSettingsStore.getState().mergeMutedTags(legacyBlocked);
+      useLoopsStore.getState().clearBlockedTags();
+    }
+  }, []);
+
   const mutedKey = mutedTags.join(',');
   const filterKey = useMemo(
-    () =>
-      `${filterPrefs.allowTrans ? 1 : 0}${filterPrefs.allowFemboys ? 1 : 0}${filterPrefs.allowGay ? 1 : 0}${filterPrefs.allowExtreme ? 1 : 0}|${filterPrefs.blockedTags.join(',')}`,
-    [filterPrefs],
+    () => serializeUnifiedContentFilter(contentFilter),
+    [contentFilter],
   );
   const overrideCount = useMemo(
-    () => countActiveLoopFilterOverrides(filterPrefs),
-    [filterPrefs],
+    () => countUnifiedFilterCustomizations(contentFilter, mutedTags.length),
+    [contentFilter, mutedTags.length],
   );
 
-  const filterPrefsRef = useRef(filterPrefs);
+  const contentFilterRef = useRef(contentFilter);
   const mutedTagsRef = useRef(mutedTags);
   useEffect(() => {
-    filterPrefsRef.current = filterPrefs;
-  }, [filterPrefs]);
+    contentFilterRef.current = contentFilter;
+  }, [contentFilter]);
   useEffect(() => {
     mutedTagsRef.current = mutedTags;
   }, [mutedTags]);
@@ -142,8 +151,8 @@ export default function LoopsScreen() {
   }, []);
 
   const visibleLoops = useMemo(
-    () => loops.filter((item) => matchesLoopFilter(item, filterPrefs, mutedTags)),
-    [loops, filterPrefs, mutedTags],
+    () => loops.filter((item) => matchesUnifiedLoopFilter(item, contentFilter, mutedTags)),
+    [loops, contentFilter, mutedTags],
   );
 
   const fetchFirstPage = useCallback(() => {
@@ -156,7 +165,7 @@ export default function LoopsScreen() {
       count: 20,
       query: submittedQuery,
       order,
-      filterPrefs: filterPrefsRef.current,
+      unifiedContentFilter: contentFilterRef.current,
       globalMutedTags: mutedTagsRef.current,
     })
       .then((res) => {
@@ -186,7 +195,7 @@ export default function LoopsScreen() {
       count: 20,
       query: submittedQuery,
       order,
-      filterPrefs: filterPrefsRef.current,
+      unifiedContentFilter: contentFilterRef.current,
       globalMutedTags: activeMuted,
     })
       .then((res) => {
@@ -223,7 +232,7 @@ export default function LoopsScreen() {
       count: 20,
       query: submittedQuery,
       order,
-      filterPrefs: filterPrefsRef.current,
+      unifiedContentFilter: contentFilterRef.current,
       globalMutedTags: mutedTagsRef.current,
     })
       .then((res) => {
@@ -362,8 +371,8 @@ export default function LoopsScreen() {
           <Text style={styles.stateTitle}>No loops matched</Text>
           <Text style={styles.stateSub}>
             {submittedQuery
-              ? `No clips matched “${kittenMode ? getDisplayTag(submittedQuery, true) : submittedQuery}” under your current Loop Filter.`
-              : 'All loaded clips were filtered out. Adjust your Loop Filter to see more.'}
+              ? `No clips matched “${kittenMode ? getDisplayTag(submittedQuery, true) : submittedQuery}” under your current Content Filter.`
+              : 'All loaded clips were filtered out. Adjust your Content Filter to see more.'}
           </Text>
           <View style={styles.emptyActions}>
             {submittedQuery ? (
@@ -618,7 +627,7 @@ export default function LoopsScreen() {
         )}
       </View>
 
-      <LoopFilterSheet
+      <UnifiedContentFilterSheet
         visible={filterModalOpen}
         openedSession={filterSession ?? -1}
         onClose={() => setFilterSession(null)}

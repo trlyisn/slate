@@ -6,6 +6,14 @@ import {
   syncPrivacyShieldPreference,
 } from '@/services/native/bridge';
 import { normalizeMutedTag, parseMutedTagInput } from '@/services/privacy/tagBlacklist';
+import {
+  DEFAULT_UNIFIED_CONTENT_FILTER,
+  deriveVideoContentPreference,
+  normalizeUnifiedContentFilter,
+  type UnifiedAudienceMode,
+  type UnifiedCategoryToggleKey,
+  type UnifiedContentFilter,
+} from '@/services/privacy/unifiedContentFilter';
 import type { ContentPreference } from '@/services/providers/types';
 import type { RelockTimeout } from '@/services/security/lockPolicy';
 import type { AccentThemeId } from '@/theme/accents';
@@ -24,6 +32,7 @@ interface SettingsDataState {
   contentBlockerEnabled: boolean;
   hdOnlyDefault: boolean;
   contentPreference: ContentPreference;
+  contentFilter: UnifiedContentFilter;
   kittenMode: boolean;
   mutedTags: string[];
   lifetimeBlockedCount: number;
@@ -47,6 +56,11 @@ export interface SettingsStore extends SettingsDataState {
   setContentBlockerEnabled: (enabled: boolean) => void;
   setHdOnlyDefault: (enabled: boolean) => void;
   setContentPreference: (pref: ContentPreference) => void;
+  setContentFilter: (filter: UnifiedContentFilter) => void;
+  setAudienceMode: (audience: UnifiedAudienceMode) => void;
+  setContentCategoryToggle: (key: UnifiedCategoryToggleKey, enabled: boolean) => void;
+  setStrictJumpscareShield: (enabled: boolean) => void;
+  resetContentFilter: () => void;
   setKittenMode: (enabled: boolean) => void;
   toggleKittenMode: () => void;
   addMutedTag: (raw: string) => string[];
@@ -72,6 +86,7 @@ const initialSettings: SettingsDataState = {
   contentBlockerEnabled: true,
   hdOnlyDefault: true,
   contentPreference: 'standard',
+  contentFilter: { ...DEFAULT_UNIFIED_CONTENT_FILTER },
   kittenMode: false,
   mutedTags: [],
   lifetimeBlockedCount: 0,
@@ -119,6 +134,58 @@ export const useSettingsStore = create<SettingsStore>()(
       setHdOnlyDefault: (hdOnlyDefault) => set({ hdOnlyDefault }),
 
       setContentPreference: (contentPreference) => set({ contentPreference }),
+
+      setContentFilter: (rawFilter) => {
+        const contentFilter = normalizeUnifiedContentFilter(rawFilter);
+        set({
+          contentFilter,
+          contentPreference: deriveVideoContentPreference(contentFilter),
+        });
+      },
+
+      setAudienceMode: (audience) =>
+        set((state) => {
+          const contentFilter = normalizeUnifiedContentFilter({
+            ...state.contentFilter,
+            audience,
+          });
+          return {
+            contentFilter,
+            contentPreference: deriveVideoContentPreference(contentFilter),
+          };
+        }),
+
+      setContentCategoryToggle: (key, enabled) =>
+        set((state) => {
+          const contentFilter = normalizeUnifiedContentFilter({
+            ...state.contentFilter,
+            [key]: enabled,
+          });
+          return {
+            contentFilter,
+            contentPreference: deriveVideoContentPreference(contentFilter),
+          };
+        }),
+
+      setStrictJumpscareShield: (strictJumpscareShield) =>
+        set((state) => {
+          const contentFilter = normalizeUnifiedContentFilter({
+            ...state.contentFilter,
+            strictJumpscareShield,
+          });
+          return {
+            contentFilter,
+            contentPreference: deriveVideoContentPreference(contentFilter),
+          };
+        }),
+
+      resetContentFilter: () => {
+        const contentFilter = { ...DEFAULT_UNIFIED_CONTENT_FILTER };
+        set({
+          contentFilter,
+          contentPreference: deriveVideoContentPreference(contentFilter),
+        });
+      },
 
       setKittenMode: (kittenMode) => set({ kittenMode }),
 
@@ -197,7 +264,10 @@ export const useSettingsStore = create<SettingsStore>()(
       resetAll: () => {
         syncPrivacyShieldPreference(initialSettings.privacyShieldEnabled);
         syncContentBlockerPreference(initialSettings.contentBlockerEnabled);
-        set({ ...initialSettings });
+        set({
+          ...initialSettings,
+          contentFilter: { ...DEFAULT_UNIFIED_CONTENT_FILTER },
+        });
       },
     }),
     {
@@ -214,6 +284,7 @@ export const useSettingsStore = create<SettingsStore>()(
         contentBlockerEnabled: state.contentBlockerEnabled,
         hdOnlyDefault: state.hdOnlyDefault,
         contentPreference: state.contentPreference,
+        contentFilter: state.contentFilter,
         kittenMode: state.kittenMode,
         mutedTags: state.mutedTags,
         lifetimeBlockedCount: state.lifetimeBlockedCount,
@@ -225,6 +296,8 @@ export const useSettingsStore = create<SettingsStore>()(
         if (state) {
           syncPrivacyShieldPreference(state.privacyShieldEnabled);
           syncContentBlockerPreference(state.contentBlockerEnabled);
+          const normalized = normalizeUnifiedContentFilter(state.contentFilter);
+          state.setContentFilter(normalized);
           state.setHydrated(true);
         }
       },

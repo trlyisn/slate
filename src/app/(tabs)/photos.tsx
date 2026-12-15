@@ -21,19 +21,21 @@ import { AuroraSearchBar } from '@/components/AuroraSearchBar';
 import { AuroraSkeleton } from '@/components/AuroraSkeleton';
 import { FullscreenPhotoViewer } from '@/components/FullscreenPhotoViewer';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
-import { PhotoContentFilterSheet } from '@/components/PhotoContentFilterSheet';
 import { PhotoProviderSwitcher } from '@/components/PhotoProviderSwitcher';
 import { PhotoTile } from '@/components/PhotoTile';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
+import { UnifiedContentFilterSheet } from '@/components/UnifiedContentFilterSheet';
 import {
   getDisplayProviderName,
   getDisplayTag,
 } from '@/services/privacy/kittenMode';
 import {
-  isPhotoTagSafeForFilter,
-  matchesPhotoContentFilter,
-} from '@/services/privacy/photoContentFilter';
-import { filterMutedPhotos } from '@/services/privacy/tagBlacklist';
+  getUnifiedFilterPillLabel,
+  isDefaultUnifiedContentFilter,
+  isUnifiedTagSafe,
+  matchesUnifiedPhotoFilter,
+  serializeUnifiedContentFilter,
+} from '@/services/privacy/unifiedContentFilter';
 import {
   fetchPhotosByProvider,
   getPhotoProviderMeta,
@@ -71,9 +73,13 @@ export default function PhotosScreen() {
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const mutedTags = useSettingsStore((s) => s.mutedTags);
-  const contentPreference = useSettingsStore((s) => s.contentPreference);
+  const contentFilter = useSettingsStore((s) => s.contentFilter);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
   const mutedKey = mutedTags.join(',');
+  const filterKey = useMemo(
+    () => serializeUnifiedContentFilter(contentFilter),
+    [contentFilter],
+  );
 
   const favoritePhotos = usePhotosStore((s) => s.favoritePhotos);
   const recentPhotoTags = usePhotosStore((s) => s.recentPhotoTags);
@@ -81,8 +87,6 @@ export default function PhotosScreen() {
   const activePhotoProvider = usePhotosStore((s) => s.activePhotoProvider);
   const redgifsOrder = usePhotosStore((s) => s.redgifsOrder);
   const redgifsMediaFilter = usePhotosStore((s) => s.redgifsMediaFilter);
-  const photoContentFilter = usePhotosStore((s) => s.photoContentFilter);
-  const strictPhotoShield = usePhotosStore((s) => s.strictPhotoShield);
   const pendingSearchTag = usePhotosStore((s) => s.pendingSearchTag);
   const pendingSearchSource = usePhotosStore((s) => s.pendingSearchSource);
   const toggleFavoritePhoto = usePhotosStore((s) => s.toggleFavoritePhoto);
@@ -93,8 +97,6 @@ export default function PhotosScreen() {
   const setActivePhotoProvider = usePhotosStore((s) => s.setActivePhotoProvider);
   const setRedgifsOrder = usePhotosStore((s) => s.setRedgifsOrder);
   const setRedgifsMediaFilter = usePhotosStore((s) => s.setRedgifsMediaFilter);
-  const setPhotoContentFilter = usePhotosStore((s) => s.setPhotoContentFilter);
-  const setStrictPhotoShield = usePhotosStore((s) => s.setStrictPhotoShield);
   const setPendingSearchTag = usePhotosStore((s) => s.setPendingSearchTag);
 
   const favoriteIds = useMemo(
@@ -121,6 +123,7 @@ export default function PhotosScreen() {
     session: number;
     token: number;
   } | null>(null);
+  const [filterSession, setFilterSession] = useState<number | null>(null);
 
   const requestIdRef = useRef(0);
   const flatListRef = useRef<FlatList<PhotoItem>>(null);
@@ -138,24 +141,23 @@ export default function PhotosScreen() {
   }, []);
 
   const usesRedgifs = activePhotoProvider !== 'realbooru';
-  const effectivePrefKey = usesRedgifs ? contentPreference : 'standard';
-  const queryKey = `${activePhotoProvider}|${submittedQuery}|${mutedKey}|${redgifsOrder}|${redgifsMediaFilter}|${photoContentFilter}|${strictPhotoShield ? 1 : 0}|${effectivePrefKey}`;
+  const queryKey = `${activePhotoProvider}|${submittedQuery}|${mutedKey}|${redgifsOrder}|${redgifsMediaFilter}|${filterKey}`;
   const isRefreshingQuery = loadedKey !== null && loadedKey !== queryKey;
 
   const visiblePhotos = useMemo(
     () =>
-      filterMutedPhotos(photos, mutedTags).filter((photo) =>
-        matchesPhotoContentFilter(photo, photoContentFilter, strictPhotoShield),
+      photos.filter((photo) =>
+        matchesUnifiedPhotoFilter(photo, contentFilter, mutedTags),
       ),
-    [photos, mutedTags, photoContentFilter, strictPhotoShield],
+    [photos, contentFilter, mutedTags],
   );
 
   const safeTrendingTags = useMemo(
     () =>
       trendingTags.filter((tag) =>
-        isPhotoTagSafeForFilter(tag, photoContentFilter, strictPhotoShield),
+        isUnifiedTagSafe(tag, contentFilter, mutedTags),
       ),
-    [trendingTags, photoContentFilter, strictPhotoShield],
+    [trendingTags, contentFilter, mutedTags],
   );
 
   useEffect(() => {
@@ -180,7 +182,7 @@ export default function PhotosScreen() {
       const reqId = ++requestIdRef.current;
       const targetQuery = queryOverride !== undefined ? queryOverride : submittedQuery;
       const targetMuted = mutedTagsRef.current;
-      const reqKey = `${activePhotoProvider}|${targetQuery}|${targetMuted.join(',')}|${redgifsOrder}|${redgifsMediaFilter}|${photoContentFilter}|${strictPhotoShield ? 1 : 0}|${effectivePrefKey}`;
+      const reqKey = `${activePhotoProvider}|${targetQuery}|${targetMuted.join(',')}|${redgifsOrder}|${redgifsMediaFilter}|${filterKey}`;
 
       if (mode === 'initial') setLoading(true);
       if (mode === 'refresh') setRefreshing(true);
@@ -195,9 +197,7 @@ export default function PhotosScreen() {
           mutedTags: targetMuted,
           order: redgifsOrder,
           mediaFilter: redgifsMediaFilter,
-          contentPreference,
-          photoContentFilter,
-          strictPhotoShield,
+          unifiedContentFilter: contentFilter,
         });
         if (reqId !== requestIdRef.current) return;
 
@@ -228,10 +228,8 @@ export default function PhotosScreen() {
       submittedQuery,
       redgifsOrder,
       redgifsMediaFilter,
-      photoContentFilter,
-      strictPhotoShield,
-      contentPreference,
-      effectivePrefKey,
+      contentFilter,
+      filterKey,
     ],
   );
 
@@ -248,9 +246,7 @@ export default function PhotosScreen() {
       mutedTags: activeMuted,
       order: redgifsOrder,
       mediaFilter: redgifsMediaFilter,
-      contentPreference,
-      photoContentFilter,
-      strictPhotoShield,
+      unifiedContentFilter: contentFilter,
     })
       .then((result) => {
         if (cancelled || reqId !== requestIdRef.current) return;
@@ -281,9 +277,8 @@ export default function PhotosScreen() {
     mutedKey,
     redgifsOrder,
     redgifsMediaFilter,
-    photoContentFilter,
-    strictPhotoShield,
-    contentPreference,
+    contentFilter,
+    filterKey,
     queryKey,
   ]);
 
@@ -514,17 +509,50 @@ export default function PhotosScreen() {
             onSelect={handleProviderSelect}
           />
 
-          <PhotoContentFilterSheet
-            value={photoContentFilter}
-            strictShield={strictPhotoShield}
-            onChange={(next) => {
-              if (next !== photoContentFilter) {
-                setError(null);
-                setPhotoContentFilter(next);
-              }
+          <Pressable
+            style={({ pressed }) => pressed && styles.pressed}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setFilterSession(lockSessionId);
             }}
-            onToggleStrictShield={setStrictPhotoShield}
-          />
+            accessibilityRole="button"
+            accessibilityLabel={`Content filter, currently ${getUnifiedFilterPillLabel(contentFilter, kittenMode)}`}
+          >
+            <LiquidGlassSurface
+              variant="regular"
+              interactive
+              borderRadius={radii.pill}
+              tintColor={
+                !isDefaultUnifiedContentFilter(contentFilter)
+                  ? accent.tintStrong
+                  : undefined
+              }
+              borderColor={
+                !isDefaultUnifiedContentFilter(contentFilter)
+                  ? accent.borderStrong
+                  : undefined
+              }
+              style={styles.filterTriggerPill}
+            >
+              <Ionicons
+                name={
+                  !isDefaultUnifiedContentFilter(contentFilter)
+                    ? 'funnel'
+                    : 'shield-checkmark-outline'
+                }
+                size={14}
+                color={
+                  !isDefaultUnifiedContentFilter(contentFilter)
+                    ? accent.color
+                    : colors.success
+                }
+              />
+              <Text style={styles.filterTriggerText} numberOfLines={1}>
+                {getUnifiedFilterPillLabel(contentFilter, kittenMode)}
+              </Text>
+              <Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
+            </LiquidGlassSurface>
+          </Pressable>
 
           {usesRedgifs ? (
             <>
@@ -756,8 +784,8 @@ export default function PhotosScreen() {
               <Text style={styles.stateTitle}>No photos found</Text>
               <Text style={styles.stateText}>
                 {photos.length > 0 && visiblePhotos.length === 0
-                  ? 'All loaded photos were hidden by your Photo Filter or Muted Tags.'
-                  : 'Try another tag search or adjust your Photo Filter.'}
+                  ? 'All loaded photos were hidden by your Content Filter or Blocked Tags.'
+                  : 'Try another tag search or adjust your Content Filter.'}
               </Text>
             </View>
           }
@@ -802,6 +830,12 @@ export default function PhotosScreen() {
         openedSession={viewerState?.session ?? -1}
         onClose={() => setViewerState(null)}
         onSelectTag={handleSelectViewerTag}
+      />
+
+      <UnifiedContentFilterSheet
+        visible={filterSession !== null}
+        openedSession={filterSession ?? -1}
+        onClose={() => setFilterSession(null)}
       />
     </View>
   );
@@ -848,6 +882,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  filterTriggerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    maxWidth: 210,
+    paddingHorizontal: spacing.md,
+  },
+  filterTriggerText: {
+    color: colors.textPrimary,
+    ...typography.footnote,
+    fontWeight: '600',
+    flexShrink: 1,
   },
   filterDivider: {
     width: StyleSheet.hairlineWidth,

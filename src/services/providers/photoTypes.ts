@@ -1,4 +1,5 @@
 import type { PhotoContentFilter } from '@/services/privacy/photoContentFilter';
+import type { UnifiedContentFilter } from '@/services/privacy/unifiedContentFilter';
 import type { ContentPreference } from './types';
 
 export type { PhotoContentFilter };
@@ -30,6 +31,7 @@ export interface PhotoSearchParams {
   contentPreference?: ContentPreference;
   photoContentFilter?: PhotoContentFilter;
   strictPhotoShield?: boolean;
+  unifiedContentFilter?: UnifiedContentFilter;
 }
 
 export interface PhotoSearchResult {

@@ -22,12 +22,16 @@ import { FilterBar } from '@/components/FilterBar';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { ProviderSwitcher } from '@/components/ProviderSwitcher';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
+import { UnifiedContentFilterSheet } from '@/components/UnifiedContentFilterSheet';
 import { VideoCard } from '@/components/VideoCard';
+import { getDisplayProviderName } from '@/services/privacy/kittenMode';
 import {
-  getDisplayContentPreferenceLabel,
-  getDisplayProviderName,
-} from '@/services/privacy/kittenMode';
-import { filterMutedMediaItems } from '@/services/privacy/tagBlacklist';
+  deriveVideoContentPreference,
+  filterUnifiedVideos,
+  getUnifiedFilterSummary,
+  isDefaultUnifiedContentFilter,
+  serializeUnifiedContentFilter,
+} from '@/services/privacy/unifiedContentFilter';
 import { getDefaultProvider, getProvider } from '@/services/providers/registry';
 import {
   getMediaKey,
@@ -61,8 +65,16 @@ export default function FeedScreen() {
   const mutedTags = useSettingsStore((s) => s.mutedTags);
   const lockEnabled = useSettingsStore((s) => s.lockEnabled);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
-  const contentPreference = useSettingsStore((s) => s.contentPreference);
-  const setContentPreference = useSettingsStore((s) => s.setContentPreference);
+  const contentFilter = useSettingsStore((s) => s.contentFilter);
+  const resetContentFilter = useSettingsStore((s) => s.resetContentFilter);
+  const contentPreference = useMemo(
+    () => deriveVideoContentPreference(contentFilter),
+    [contentFilter],
+  );
+  const contentFilterKey = useMemo(
+    () => serializeUnifiedContentFilter(contentFilter),
+    [contentFilter],
+  );
 
   const lockNow = useSecurityUiStore((s) => s.lockNow);
   const enterBossMode = useSecurityUiStore((s) => s.enterBossMode);
@@ -99,8 +111,8 @@ export default function FeedScreen() {
 
   const [items, setItems] = useState<MediaItem[]>([]);
   const visibleItems = useMemo(
-    () => filterMutedMediaItems(items, mutedTags),
-    [items, mutedTags],
+    () => filterUnifiedVideos(items, contentFilter, mutedTags),
+    [items, contentFilter, mutedTags],
   );
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
@@ -113,13 +125,14 @@ export default function FeedScreen() {
     item: MediaItem | null;
     session: number;
   }>({ item: null, session: -1 });
+  const [filterSession, setFilterSession] = useState<number | null>(null);
   const [loadedKey, setLoadedKey] = useState('');
   const [showScrollTop, setShowScrollTop] = useState(false);
   const requestIdRef = useRef(0);
   const flatListRef = useRef<FlatList<MediaItem>>(null);
   const brandTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
 
-  const fetchKey = `${provider.id}|${effectiveSort}|${hdOnly}|${contentPreference}|${activeTag ?? ''}`;
+  const fetchKey = `${provider.id}|${effectiveSort}|${hdOnly}|${contentFilterKey}|${activeTag ?? ''}`;
   const isRefreshingFilter = loadedKey !== '' && loadedKey !== fetchKey;
 
   const loadPage = useCallback(
@@ -376,29 +389,37 @@ export default function FeedScreen() {
         </View>
       ) : null}
 
-      {contentPreference !== 'standard' ? (
+      {!isDefaultUnifiedContentFilter(contentFilter) ? (
         <View
           style={[
             styles.contentFilterBanner,
             { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
           ]}
         >
-          <View style={styles.contentFilterLeft}>
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setFilterSession(lockSessionId);
+            }}
+            style={styles.contentFilterLeft}
+            accessibilityRole="button"
+            accessibilityLabel="Open content filter"
+          >
             <Ionicons name="funnel" size={13} color={accent.color} />
             <Text style={[styles.contentFilterText, { color: accent.color }]}>
-              Filter: {getDisplayContentPreferenceLabel(contentPreference, kittenMode)}
+              {getUnifiedFilterSummary(contentFilter, kittenMode)}
             </Text>
-          </View>
+          </Pressable>
           <Pressable
             onPress={() => {
               Haptics.selectionAsync().catch(() => {});
               setLoading(true);
               setError(null);
-              setContentPreference('standard');
+              resetContentFilter();
             }}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={`Reset content filter to ${getDisplayContentPreferenceLabel('standard', kittenMode)}`}
+            accessibilityLabel="Reset content filter"
           >
             <Text style={styles.contentFilterReset}>Reset</Text>
           </Pressable>
@@ -492,7 +513,7 @@ export default function FeedScreen() {
               <Ionicons name="film-outline" size={36} color={colors.textTertiary} />
               <Text style={styles.stateText}>
                 {items.length > 0 && visibleItems.length === 0
-                  ? 'All loaded videos matched your Muted Tags.'
+                  ? 'All loaded videos were hidden by your Content Filter or Blocked Tags.'
                   : 'No videos found for these filters.'}
               </Text>
             </View>
@@ -514,6 +535,12 @@ export default function FeedScreen() {
         item={collectionState.session === lockSessionId ? collectionState.item : null}
         visible={collectionState.item !== null && collectionState.session === lockSessionId}
         onClose={() => setCollectionState({ item: null, session: -1 })}
+      />
+
+      <UnifiedContentFilterSheet
+        visible={filterSession !== null}
+        openedSession={filterSession ?? -1}
+        onClose={() => setFilterSession(null)}
       />
     </View>
   );
