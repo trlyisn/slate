@@ -35,6 +35,7 @@ export function PhotoProviderSwitcher({
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const [openState, setOpenState] = useState<{ open: boolean; session: number }>({
@@ -43,7 +44,11 @@ export function PhotoProviderSwitcher({
   });
 
   const isVisible =
-    openState.open && !isLocked && !bossModeActive && openState.session === lockSessionId;
+    openState.open &&
+    !isLocked &&
+    !bossModeActive &&
+    !gameDisguiseActive &&
+    openState.session === lockSessionId;
 
   const providers = getPhotoProviders();
   const active = getPhotoProviderMeta(activeProviderId);

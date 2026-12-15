@@ -64,6 +64,7 @@ export default function FeedScreen() {
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const mutedTags = useSettingsStore((s) => s.mutedTags);
   const lockEnabled = useSettingsStore((s) => s.lockEnabled);
+  const gameDisguiseEnabled = useSettingsStore((s) => s.gameDisguiseEnabled);
   const hdOnlyDefault = useSettingsStore((s) => s.hdOnlyDefault);
   const contentFilter = useSettingsStore((s) => s.contentFilter);
   const resetContentFilter = useSettingsStore((s) => s.resetContentFilter);
@@ -77,6 +78,7 @@ export default function FeedScreen() {
   );
 
   const lockNow = useSecurityUiStore((s) => s.lockNow);
+  const enterGameDisguise = useSecurityUiStore((s) => s.enterGameDisguise);
   const enterBossMode = useSecurityUiStore((s) => s.enterBossMode);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
@@ -307,16 +309,22 @@ export default function FeedScreen() {
           <View style={[styles.brandDot, { backgroundColor: accent.color }]} />
         </Pressable>
         <View style={styles.headerRight}>
-          {lockEnabled ? (
+          {lockEnabled || gameDisguiseEnabled ? (
             <Pressable
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                lockNow();
+                if (gameDisguiseEnabled) {
+                  enterGameDisguise();
+                } else {
+                  lockNow();
+                }
               }}
               hitSlop={4}
               style={({ pressed }) => pressed && styles.pressed}
               accessibilityRole="button"
-              accessibilityLabel="Lock app now"
+              accessibilityLabel={
+                gameDisguiseEnabled ? 'Return to Slate Snake' : 'Lock app now'
+              }
             >
               <LiquidGlassSurface
                 variant="regular"
@@ -325,7 +333,11 @@ export default function FeedScreen() {
                 borderColor={accent.borderSubtle}
                 style={styles.headerBtn}
               >
-                <Ionicons name="lock-closed-outline" size={18} color={accent.color} />
+                <Ionicons
+                  name={gameDisguiseEnabled ? 'game-controller-outline' : 'lock-closed-outline'}
+                  size={18}
+                  color={accent.color}
+                />
               </LiquidGlassSurface>
             </Pressable>
           ) : null}

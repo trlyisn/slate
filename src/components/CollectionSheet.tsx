@@ -43,6 +43,7 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const [newName, setNewName] = useState('');
@@ -60,6 +61,7 @@ export function CollectionSheet({ item, visible, onClose }: CollectionSheetProps
     item !== null &&
     !isLocked &&
     !bossModeActive &&
+    !gameDisguiseActive &&
     openedSession.session === lockSessionId;
 
   if (!item) return null;

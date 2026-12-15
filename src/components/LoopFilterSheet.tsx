@@ -41,6 +41,7 @@ export function LoopFilterSheet({
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const filterPrefs = useLoopsStore((s) => s.filterPrefs);
@@ -53,7 +54,11 @@ export function LoopFilterSheet({
   const [blockedInput, setBlockedInput] = useState('');
 
   const modalVisible =
-    visible && !isLocked && !bossModeActive && openedSession === lockSessionId;
+    visible &&
+    !isLocked &&
+    !bossModeActive &&
+    !gameDisguiseActive &&
+    openedSession === lockSessionId;
 
   const hasOverrides = countActiveLoopFilterOverrides(filterPrefs) > 0;
 

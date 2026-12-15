@@ -57,6 +57,7 @@ export function SavedLoopPlayerModal({
 
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const favoriteLoops = useLoopsStore((s) => s.favoriteLoops);
@@ -74,6 +75,7 @@ export function SavedLoopPlayerModal({
     loops.length > 0 &&
     !isLocked &&
     !bossModeActive &&
+    !gameDisguiseActive &&
     openedSession === lockSessionId;
 
   const clampedInitial = Math.max(0, Math.min(initialIndex, Math.max(0, loops.length - 1)));

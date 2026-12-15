@@ -37,6 +37,7 @@ export function VaultTelemetryModal({
 }: VaultTelemetryModalProps) {
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const bookmarks = useLibraryStore((s) => s.bookmarks);
@@ -59,7 +60,11 @@ export function VaultTelemetryModal({
   );
 
   const modalVisible =
-    visible && !isLocked && !bossModeActive && openedSession === lockSessionId;
+    visible &&
+    !isLocked &&
+    !bossModeActive &&
+    !gameDisguiseActive &&
+    openedSession === lockSessionId;
 
   const { shieldRank } = telemetry;
   const progressPct =

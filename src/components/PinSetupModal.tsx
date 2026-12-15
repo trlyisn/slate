@@ -35,6 +35,7 @@ export function PinSetupModal({
   const accent = useAccent();
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const [step, setStep] = useState<'enter' | 'confirm'>('enter');
@@ -131,6 +132,7 @@ export function PinSetupModal({
     visible &&
     !isLocked &&
     !bossModeActive &&
+    !gameDisguiseActive &&
     (openedSession === undefined || openedSession === lockSessionId);
 
   return (

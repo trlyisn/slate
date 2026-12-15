@@ -10,11 +10,15 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppLockOverlay } from '@/components/AppLockOverlay';
 import { AppSwitcherShieldFallback } from '@/components/AppSwitcherShieldFallback';
 import { BossModeCalculator } from '@/components/BossModeCalculator';
+import { SlateSnakeOverlay } from '@/components/SlateSnakeOverlay';
 import {
   syncContentBlockerPreference,
   syncPrivacyShieldPreference,
 } from '@/services/native/bridge';
-import { shouldRequireUnlock } from '@/services/security/lockPolicy';
+import {
+  shouldRequireUnlock,
+  shouldReturnToGameDisguise,
+} from '@/services/security/lockPolicy';
 import { hasPin } from '@/services/security/pin';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -23,6 +27,7 @@ import { colors } from '@/theme/tokens';
 export default function RootLayout() {
   const hydrated = useSettingsStore((s) => s.hydrated);
   const lockEnabled = useSettingsStore((s) => s.lockEnabled);
+  const gameDisguiseEnabled = useSettingsStore((s) => s.gameDisguiseEnabled);
   const biometricsEnabled = useSettingsStore((s) => s.biometricsEnabled);
   const decoyPinEnabled = useSettingsStore((s) => s.decoyPinEnabled);
   const privacyShieldEnabled = useSettingsStore((s) => s.privacyShieldEnabled);
@@ -32,9 +37,11 @@ export default function RootLayout() {
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const unlock = useSecurityUiStore((s) => s.unlock);
   const enterBossMode = useSecurityUiStore((s) => s.enterBossMode);
   const exitBossMode = useSecurityUiStore((s) => s.exitBossMode);
+  const enterGameDisguise = useSecurityUiStore((s) => s.enterGameDisguise);
   const setBiometricInFlight = useSecurityUiStore((s) => s.setBiometricInFlight);
 
   const [appState, setAppState] = useState<AppStateStatus>(
@@ -52,6 +59,22 @@ export default function RootLayout() {
     lastBackgroundAtRef.current = null;
     enterBossMode();
   }, [enterBossMode]);
+
+  const handleGameSecretUnlock = useCallback(async () => {
+    lastBackgroundAtRef.current = null;
+    const state = useSettingsStore.getState();
+    if (state.lockEnabled) {
+      const exists = await hasPin();
+      if (exists) {
+        useSecurityUiStore.getState().lockNow();
+      } else {
+        useSettingsStore.getState().setLockEnabled(false);
+        useSecurityUiStore.getState().exitGameDisguise();
+      }
+      return;
+    }
+    useSecurityUiStore.getState().exitGameDisguise();
+  }, []);
 
   const handleBiometricActiveChange = useCallback(
     (active: boolean) => {
@@ -72,7 +95,17 @@ export default function RootLayout() {
 
     if (!bootCheckedRef.current) {
       bootCheckedRef.current = true;
-      if (lockEnabled) {
+      if (gameDisguiseEnabled) {
+        // Stealth boot: open Slate Snake immediately with NO PIN / Face ID prompt on boot.
+        useSecurityUiStore.getState().enterGameDisguise();
+        if (lockEnabled) {
+          hasPin().then((exists) => {
+            if (!exists) {
+              useSettingsStore.getState().setLockEnabled(false);
+            }
+          });
+        }
+      } else if (lockEnabled) {
         hasPin().then((exists) => {
           if (exists) {
             useSecurityUiStore.getState().lockNow();
@@ -82,7 +115,7 @@ export default function RootLayout() {
         });
       }
     }
-  }, [hydrated, lockEnabled, privacyShieldEnabled, contentBlockerEnabled]);
+  }, [hydrated, lockEnabled, gameDisguiseEnabled, privacyShieldEnabled, contentBlockerEnabled]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -102,11 +135,30 @@ export default function RootLayout() {
         lastBackgroundAtRef.current = null;
 
         const sec = useSecurityUiStore.getState();
-        if (sec.isLocked || sec.bossModeActive || sec.biometricInFlight || bgAt === null) {
+        if (
+          sec.isLocked ||
+          sec.bossModeActive ||
+          sec.gameDisguiseActive ||
+          sec.biometricInFlight ||
+          bgAt === null
+        ) {
           return;
         }
 
         const state = useSettingsStore.getState();
+        if (state.gameDisguiseEnabled) {
+          const shouldHide = shouldReturnToGameDisguise({
+            gameDisguiseEnabled: true,
+            lastBackgroundAt: bgAt,
+            now: Date.now(),
+            timeout: state.relockTimeout,
+          });
+          if (shouldHide) {
+            sec.enterGameDisguise();
+          }
+          return;
+        }
+
         if (state.lockEnabled) {
           const requireUnlock = shouldRequireUnlock({
             lockEnabled: state.lockEnabled,
@@ -121,6 +173,7 @@ export default function RootLayout() {
                 exists &&
                 !latestSec.isLocked &&
                 !latestSec.bossModeActive &&
+                !latestSec.gameDisguiseActive &&
                 !latestSec.biometricInFlight
               ) {
                 latestSec.lockNow();
@@ -135,7 +188,11 @@ export default function RootLayout() {
   }, []);
 
   const showJsShield =
-    privacyShieldEnabled && appState !== 'active' && !isLocked && !bossModeActive;
+    privacyShieldEnabled &&
+    appState !== 'active' &&
+    !isLocked &&
+    !bossModeActive &&
+    !gameDisguiseActive;
 
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -185,6 +242,11 @@ export default function RootLayout() {
           </Stack>
 
           <AppSwitcherShieldFallback visible={showJsShield} />
+          <SlateSnakeOverlay
+            key={`snake_${lockSessionId}`}
+            visible={gameDisguiseActive}
+            onSecretUnlock={handleGameSecretUnlock}
+          />
           <AppLockOverlay
             key={lockSessionId}
             visible={isLocked}
@@ -192,6 +254,7 @@ export default function RootLayout() {
             decoyPinEnabled={decoyPinEnabled}
             onUnlock={handleUnlock}
             onDecoyUnlock={handleDecoyUnlock}
+            onReturnToGame={gameDisguiseEnabled ? enterGameDisguise : undefined}
             onBiometricStateChange={handleBiometricActiveChange}
           />
           <BossModeCalculator
@@ -199,6 +262,9 @@ export default function RootLayout() {
             onExit={exitBossMode}
             onToggleKittenMode={toggleKittenMode}
           />
+          {!hydrated ? (
+            <View pointerEvents="auto" style={styles.bootCover} />
+          ) : null}
         </View>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -209,5 +275,10 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  bootCover: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.bg,
+    zIndex: 10002,
   },
 });

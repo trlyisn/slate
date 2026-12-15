@@ -24,6 +24,7 @@ export function ProviderSwitcher({ activeProviderId, onSelect }: ProviderSwitche
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const [openState, setOpenState] = useState<{ open: boolean; session: number }>({
@@ -32,7 +33,11 @@ export function ProviderSwitcher({ activeProviderId, onSelect }: ProviderSwitche
   });
 
   const isVisible =
-    openState.open && !isLocked && !bossModeActive && openState.session === lockSessionId;
+    openState.open &&
+    !isLocked &&
+    !bossModeActive &&
+    !gameDisguiseActive &&
+    openState.session === lockSessionId;
 
   const providers = getProviders();
   const active = providers.find((p) => p.id === activeProviderId) ?? providers[0];

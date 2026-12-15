@@ -1,6 +1,10 @@
 import crypto from 'crypto';
 
-import { getRelockThresholdMs, shouldRequireUnlock } from '../lockPolicy';
+import {
+  getRelockThresholdMs,
+  shouldRequireUnlock,
+  shouldReturnToGameDisguise,
+} from '../lockPolicy';
 import { hashPin, isValidPinFormat } from '../pin';
 
 describe('PIN helpers', () => {
@@ -101,6 +105,71 @@ describe('lockPolicy', () => {
     expect(
       shouldRequireUnlock({
         lockEnabled: true,
+        lastBackgroundAt: 10_000,
+        now: 130_000,
+        timeout: '2m',
+      }),
+    ).toBe(true);
+  });
+
+  it('evaluates shouldReturnToGameDisguise accurately', () => {
+    expect(
+      shouldReturnToGameDisguise({
+        gameDisguiseEnabled: false,
+        lastBackgroundAt: 10_000,
+        now: 500_000,
+        timeout: 'immediate',
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldReturnToGameDisguise({
+        gameDisguiseEnabled: true,
+        lastBackgroundAt: null,
+        now: 10_000,
+        timeout: 'immediate',
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldReturnToGameDisguise({
+        gameDisguiseEnabled: true,
+        lastBackgroundAt: 10_000,
+        now: 10_000,
+        timeout: 'immediate',
+      }),
+    ).toBe(true);
+
+    expect(
+      shouldReturnToGameDisguise({
+        gameDisguiseEnabled: true,
+        lastBackgroundAt: 10_000,
+        now: 39_999,
+        timeout: '30s',
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldReturnToGameDisguise({
+        gameDisguiseEnabled: true,
+        lastBackgroundAt: 10_000,
+        now: 40_000,
+        timeout: '30s',
+      }),
+    ).toBe(true);
+
+    expect(
+      shouldReturnToGameDisguise({
+        gameDisguiseEnabled: true,
+        lastBackgroundAt: 10_000,
+        now: 129_999,
+        timeout: '2m',
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldReturnToGameDisguise({
+        gameDisguiseEnabled: true,
         lastBackgroundAt: 10_000,
         now: 130_000,
         timeout: '2m',

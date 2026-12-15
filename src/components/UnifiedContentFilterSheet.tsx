@@ -61,6 +61,7 @@ export function UnifiedContentFilterSheet({
 
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const [tabState, setTabState] = useState<{
@@ -73,7 +74,11 @@ export function UnifiedContentFilterSheet({
     tabState?.session === openedSession ? tabState.tab : initialTab;
 
   const modalVisible =
-    visible && !isLocked && !bossModeActive && openedSession === lockSessionId;
+    visible &&
+    !isLocked &&
+    !bossModeActive &&
+    !gameDisguiseActive &&
+    openedSession === lockSessionId;
 
   const canResetFilter = !isDefaultUnifiedContentFilter(contentFilter);
   const isAllMode = contentFilter.audience === 'all';

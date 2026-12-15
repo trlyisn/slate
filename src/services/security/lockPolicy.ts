@@ -36,3 +36,22 @@ export function shouldRequireUnlock({
   const elapsed = Math.max(0, now - lastBackgroundAt);
   return elapsed >= getRelockThresholdMs(timeout);
 }
+
+export interface ShouldReturnToGameDisguiseParams {
+  gameDisguiseEnabled: boolean;
+  lastBackgroundAt: number | null;
+  now: number;
+  timeout: RelockTimeout;
+}
+
+export function shouldReturnToGameDisguise({
+  gameDisguiseEnabled,
+  lastBackgroundAt,
+  now,
+  timeout,
+}: ShouldReturnToGameDisguiseParams): boolean {
+  if (!gameDisguiseEnabled) return false;
+  if (lastBackgroundAt === null) return false;
+  const elapsed = Math.max(0, now - lastBackgroundAt);
+  return elapsed >= getRelockThresholdMs(timeout);
+}

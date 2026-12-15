@@ -305,6 +305,7 @@ export function FullscreenPhotoViewer({
 
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const addMutedTag = useSettingsStore((s) => s.addMutedTag);
@@ -319,6 +320,7 @@ export function FullscreenPhotoViewer({
     photos.length > 0 &&
     !isLocked &&
     !bossModeActive &&
+    !gameDisguiseActive &&
     openedSession === lockSessionId;
 
   const clampedInitial = Math.max(0, Math.min(initialIndex, Math.max(0, photos.length - 1)));

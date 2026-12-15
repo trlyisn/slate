@@ -88,6 +88,7 @@ export default function LibraryScreen() {
   const accent = useAccent();
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const [mediaTab, setMediaTab] = useState<MediaTab>('videos');
@@ -143,6 +144,7 @@ export default function LibraryScreen() {
     modalState !== null &&
     !isLocked &&
     !bossModeActive &&
+    !gameDisguiseActive &&
     modalState.session === lockSessionId;
 
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);

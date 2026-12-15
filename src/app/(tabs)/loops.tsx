@@ -52,6 +52,7 @@ export default function LoopsScreen() {
 
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const incognitoMode = useSettingsStore((s) => s.incognitoMode);
@@ -110,6 +111,7 @@ export default function LoopsScreen() {
     filterSession !== null &&
     !isLocked &&
     !bossModeActive &&
+    !gameDisguiseActive &&
     filterSession === lockSessionId;
 
   const favoriteIds = useMemo(
@@ -321,6 +323,7 @@ export default function LoopsScreen() {
     appState === 'active' &&
     !isLocked &&
     !bossModeActive &&
+    !gameDisguiseActive &&
     !filterModalOpen &&
     !searchOpen;
 

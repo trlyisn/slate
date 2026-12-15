@@ -39,6 +39,7 @@ interface SettingsDataState {
   accentTheme: AccentThemeId;
   phosphorThemeUnlocked: boolean;
   decoyPinEnabled: boolean;
+  gameDisguiseEnabled: boolean;
 }
 
 export interface SettingsStore extends SettingsDataState {
@@ -72,6 +73,7 @@ export interface SettingsStore extends SettingsDataState {
   setAccentTheme: (theme: AccentThemeId) => void;
   unlockPhosphorTheme: () => void;
   setDecoyPinEnabled: (enabled: boolean) => void;
+  setGameDisguiseEnabled: (enabled: boolean) => void;
   resetAll: () => void;
 }
 
@@ -93,6 +95,7 @@ const initialSettings: SettingsDataState = {
   accentTheme: 'blue',
   phosphorThemeUnlocked: false,
   decoyPinEnabled: false,
+  gameDisguiseEnabled: false,
 };
 
 export const useSettingsStore = create<SettingsStore>()(
@@ -261,6 +264,8 @@ export const useSettingsStore = create<SettingsStore>()(
 
       setDecoyPinEnabled: (decoyPinEnabled) => set({ decoyPinEnabled }),
 
+      setGameDisguiseEnabled: (gameDisguiseEnabled) => set({ gameDisguiseEnabled }),
+
       resetAll: () => {
         syncPrivacyShieldPreference(initialSettings.privacyShieldEnabled);
         syncContentBlockerPreference(initialSettings.contentBlockerEnabled);
@@ -291,6 +296,7 @@ export const useSettingsStore = create<SettingsStore>()(
         accentTheme: state.accentTheme,
         phosphorThemeUnlocked: state.phosphorThemeUnlocked,
         decoyPinEnabled: state.decoyPinEnabled,
+        gameDisguiseEnabled: state.gameDisguiseEnabled,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
@@ -299,6 +305,8 @@ export const useSettingsStore = create<SettingsStore>()(
           const normalized = normalizeUnifiedContentFilter(state.contentFilter);
           state.setContentFilter(normalized);
           state.setHydrated(true);
+        } else {
+          useSettingsStore.getState().setHydrated(true);
         }
       },
     },

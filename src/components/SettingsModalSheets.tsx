@@ -65,10 +65,15 @@ function SettingsSheetShell({
   const accent = useAccent();
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const modalVisible =
-    visible && !isLocked && !bossModeActive && openedSession === lockSessionId;
+    visible &&
+    !isLocked &&
+    !bossModeActive &&
+    !gameDisguiseActive &&
+    openedSession === lockSessionId;
 
   return (
     <Modal

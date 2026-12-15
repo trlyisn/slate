@@ -5,15 +5,18 @@ import pkg from './package.json';
 export default ({ config }: ConfigContext): ExpoConfig => {
   const appName = process.env.APP_NAME?.trim() || 'Slate';
   const bundleId = process.env.BUNDLE_ID?.trim() || 'com.personal.slate';
-  const fallbackVersion = pkg.version || '1.3.0';
-  const releaseLine = fallbackVersion.split('.').slice(0, 2).join('.');
+  const fallbackVersion = pkg.version || '1.4.0';
+  const versionParts = fallbackVersion.split('.');
+  const releaseLine = versionParts.slice(0, 2).join('.');
+  const basePatch = /^\d+$/.test(versionParts[2] ?? '') ? Number(versionParts[2]) : 0;
   const rawBuildNumber = process.env.BUILD_NUMBER?.trim();
   const buildNumber = rawBuildNumber || '1';
   const explicitVersion = process.env.APP_VERSION?.trim();
+  const rawMilestonePatch = process.env.MILESTONE_PATCH?.trim();
   const appVersion = explicitVersion
     ? explicitVersion
-    : rawBuildNumber && /^\d+$/.test(rawBuildNumber)
-      ? `${releaseLine}.${rawBuildNumber}`
+    : rawMilestonePatch && /^\d+$/.test(rawMilestonePatch)
+      ? `${releaseLine}.${Math.max(basePatch, Number(rawMilestonePatch))}`
       : fallbackVersion;
 
   return {

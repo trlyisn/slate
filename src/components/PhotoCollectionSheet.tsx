@@ -49,6 +49,7 @@ export function PhotoCollectionSheet({
   const kittenMode = useSettingsStore((s) => s.kittenMode);
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const [newName, setNewName] = useState('');
@@ -63,6 +64,7 @@ export function PhotoCollectionSheet({
     photo !== null &&
     !isLocked &&
     !bossModeActive &&
+    !gameDisguiseActive &&
     (asOverlay || openedSession === lockSessionId);
 
   if (!photo || (asOverlay && !sheetVisible)) return null;

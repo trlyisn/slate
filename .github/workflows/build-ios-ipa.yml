@@ -14,7 +14,7 @@ on:
         default: 'com.personal.slate'
         type: string
       app_version:
-        description: 'Optional version override (leave blank for automatic 1.3.<run_number>)'
+        description: 'Optional version override (leave blank for automatic 1.4.<patch>)'
         required: false
         default: ''
         type: string
@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -58,11 +60,18 @@ jobs:
           xcodebuild -version
           echo "NODE_BINARY=$(command -v node)" >> "$GITHUB_ENV"
 
+      - name: Resolve milestone version
+        run: |
+          PATCH="$(node scripts/resolve-milestone-patch.js)"
+          echo "MILESTONE_PATCH=${PATCH}" >> "$GITHUB_ENV"
+          echo "Resolved milestone patch: ${PATCH} (build ${{ github.run_number }})"
+
       - name: Run Expo Prebuild (iOS)
         env:
           APP_NAME: ${{ inputs.app_name || 'Slate' }}
           BUNDLE_ID: ${{ inputs.bundle_id || 'com.personal.slate' }}
           APP_VERSION: ${{ inputs.app_version }}
+          MILESTONE_PATCH: ${{ env.MILESTONE_PATCH }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: npx expo prebuild --platform ios --clean --no-install
 
@@ -76,6 +85,7 @@ jobs:
           APP_NAME: ${{ inputs.app_name || 'Slate' }}
           BUNDLE_ID: ${{ inputs.bundle_id || 'com.personal.slate' }}
           APP_VERSION: ${{ inputs.app_version }}
+          MILESTONE_PATCH: ${{ env.MILESTONE_PATCH }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail

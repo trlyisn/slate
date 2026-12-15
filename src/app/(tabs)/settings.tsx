@@ -48,7 +48,11 @@ import {
   typography,
 } from '@/theme/tokens';
 import { useAccent } from '@/theme/useAccent';
-import { DEFAULT_APP_VERSION, formatAppVersionDisplay } from '@/utils/appVersion';
+import {
+  APP_MILESTONE_NAME,
+  DEFAULT_APP_VERSION,
+  formatAppVersionDisplay,
+} from '@/utils/appVersion';
 
 type SheetKind =
   | 'appearance'
@@ -65,6 +69,7 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const accent = useAccent();
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
+  const enterGameDisguise = useSecurityUiStore((s) => s.enterGameDisguise);
 
   const [activeSheet, setActiveSheet] = useState<{
     kind: SheetKind;
@@ -91,6 +96,7 @@ export default function SettingsScreen() {
   }, []);
 
   const lockEnabled = useSettingsStore((s) => s.lockEnabled);
+  const gameDisguiseEnabled = useSettingsStore((s) => s.gameDisguiseEnabled);
   const biometricsEnabled = useSettingsStore((s) => s.biometricsEnabled);
   const relockTimeout = useSettingsStore((s) => s.relockTimeout);
   const privacyShieldEnabled = useSettingsStore((s) => s.privacyShieldEnabled);
@@ -105,6 +111,7 @@ export default function SettingsScreen() {
   const phosphorThemeUnlocked = useSettingsStore((s) => s.phosphorThemeUnlocked);
 
   const setLockEnabled = useSettingsStore((s) => s.setLockEnabled);
+  const setGameDisguiseEnabled = useSettingsStore((s) => s.setGameDisguiseEnabled);
   const setDecoyPinEnabled = useSettingsStore((s) => s.setDecoyPinEnabled);
   const setIncognitoMode = useSettingsStore((s) => s.setIncognitoMode);
   const setKittenMode = useSettingsStore((s) => s.setKittenMode);
@@ -398,6 +405,56 @@ export default function SettingsScreen() {
 
           <View style={styles.row}>
             <View style={styles.rowLeft}>
+              <View style={[styles.iconBadge, { backgroundColor: accent.tint }]}>
+                <Ionicons name="game-controller" size={16} color={accent.color} />
+              </View>
+              <View style={styles.flexOne}>
+                <Text style={styles.rowLabel}>Game Disguise (Slate Snake)</Text>
+                <Text style={styles.rowSub}>
+                  {gameDisguiseEnabled
+                    ? 'Boots to Slate Snake · ↑↑↓↓←→←→ unlocks'
+                    : 'Launch as a cozy Snake game; no PIN on boot'}
+                </Text>
+              </View>
+            </View>
+            <Switch
+              value={gameDisguiseEnabled}
+              onValueChange={(next) => {
+                Haptics.selectionAsync().catch(() => {});
+                setGameDisguiseEnabled(next);
+              }}
+              trackColor={{ false: '#39393D', true: accent.color }}
+            />
+          </View>
+
+          {gameDisguiseEnabled ? (
+            <>
+              <View style={sepStyle} />
+              <Pressable
+                style={({ pressed }) => [
+                  styles.row,
+                  pressed && { backgroundColor: accent.surfaceElevatedTint },
+                ]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  enterGameDisguise();
+                }}
+              >
+                <View style={styles.rowLeft}>
+                  <View style={[styles.iconBadge, { backgroundColor: accent.tint }]}>
+                    <Ionicons name="play-outline" size={16} color={accent.color} />
+                  </View>
+                  <Text style={styles.rowLabel}>Open Slate Snake</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+              </Pressable>
+            </>
+          ) : null}
+
+          <View style={sepStyle} />
+
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
               <View style={[styles.iconBadge, { backgroundColor: colors.incognitoTint }]}>
                 <Ionicons name="eye-off" size={16} color={colors.incognito} />
               </View>
@@ -527,7 +584,10 @@ export default function SettingsScreen() {
             ]}
             onPress={handleVersionTap}
           >
-            <Text style={styles.rowLabel}>{appName} Version</Text>
+            <View style={styles.flexOne}>
+              <Text style={styles.rowLabel}>{appName} Version</Text>
+              <Text style={styles.rowSub}>{APP_MILESTONE_NAME}</Text>
+            </View>
             <Text style={styles.rowValue}>{versionHint ?? formattedVersion}</Text>
           </Pressable>
           <View style={sepStyle} />

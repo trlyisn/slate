@@ -36,6 +36,7 @@ export function BackupModal({ visible, openedSession, onClose }: BackupModalProp
   const accent = useAccent();
   const isLocked = useSecurityUiStore((s) => s.isLocked);
   const bossModeActive = useSecurityUiStore((s) => s.bossModeActive);
+  const gameDisguiseActive = useSecurityUiStore((s) => s.gameDisguiseActive);
   const lockSessionId = useSecurityUiStore((s) => s.lockSessionId);
 
   const bookmarks = useLibraryStore((s) => s.bookmarks);
@@ -78,7 +79,11 @@ export function BackupModal({ visible, openedSession, onClose }: BackupModalProp
   );
 
   const modalVisible =
-    visible && !isLocked && !bossModeActive && openedSession === lockSessionId;
+    visible &&
+    !isLocked &&
+    !bossModeActive &&
+    !gameDisguiseActive &&
+    openedSession === lockSessionId;
 
   const handleShareExport = async () => {
     try {

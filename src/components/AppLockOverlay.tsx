@@ -24,6 +24,7 @@ interface AppLockOverlayProps {
   decoyPinEnabled?: boolean;
   onUnlock: () => void;
   onDecoyUnlock?: () => void;
+  onReturnToGame?: () => void;
   onBiometricStateChange?: (active: boolean) => void;
 }
 
@@ -40,6 +41,7 @@ export function AppLockOverlay({
   decoyPinEnabled = false,
   onUnlock,
   onDecoyUnlock,
+  onReturnToGame,
   onBiometricStateChange,
 }: AppLockOverlayProps) {
   const insets = useSafeAreaInsets();
@@ -200,6 +202,34 @@ export function AppLockOverlay({
       ]}
     >
       <AuroraBackground />
+      {onReturnToGame ? (
+        <Pressable
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            setPin('');
+            setErrorMsg('');
+            onReturnToGame();
+          }}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.returnGameWrap,
+            { top: padTop + 4, right: padRight },
+            pressed && styles.keyBtnPressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Back to Game"
+        >
+          <LiquidGlassSurface
+            variant="regular"
+            borderRadius={radii.pill}
+            borderColor={accent.borderSubtle}
+            style={styles.returnGamePill}
+          >
+            <Ionicons name="game-controller-outline" size={14} color={colors.textSecondary} />
+            <Text style={styles.returnGameText}>Back to Game</Text>
+          </LiquidGlassSurface>
+        </Pressable>
+      ) : null}
       <View
         style={[
           styles.topSection,
@@ -472,5 +502,21 @@ const styles = StyleSheet.create({
   keyText: {
     color: colors.textPrimary,
     fontWeight: '400',
+  },
+  returnGameWrap: {
+    position: 'absolute',
+    zIndex: 10,
+  },
+  returnGamePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 34,
+    paddingHorizontal: spacing.md,
+  },
+  returnGameText: {
+    color: colors.textSecondary,
+    ...typography.caption1,
+    fontWeight: '600',
   },
 });
