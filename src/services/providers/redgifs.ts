@@ -1,10 +1,15 @@
 import {
+  DEFAULT_LOOP_FILTER_PREFERENCES,
+  type LoopFilterPreferences,
+  matchesLoopFilter,
+} from '@/services/privacy/loopContentFilter';
+import {
   getRedgifsContentFilterTag,
   matchesPhotoContentFilter,
   type PhotoContentFilter,
 } from '@/services/privacy/photoContentFilter';
 import { filterMutedPhotos } from '@/services/privacy/tagBlacklist';
-import { REDGIFS_USER_AGENT } from '@/utils/imageSource';
+import { REDGIFS_REFERER, REDGIFS_USER_AGENT } from '@/utils/imageSource';
 import {
   getPhotoKey,
   type PhotoItem,
@@ -14,6 +19,8 @@ import {
   type RedgifsOrderOption,
 } from './photoTypes';
 import type { ContentPreference } from './types';
+
+export { REDGIFS_REFERER, REDGIFS_USER_AGENT };
 
 export const REDGIFS_API_BASE = 'https://api.redgifs.com/v2';
 const REQUEST_TIMEOUT_MS = 12000;
@@ -57,6 +64,9 @@ export interface RawRedgifsItem {
   type?: number;
   width?: number | string;
   height?: number | string;
+  duration?: number | string;
+  hasAudio?: boolean;
+  views?: number | string;
   tags?: unknown;
   sexuality?: unknown;
   niches?: unknown;
@@ -65,6 +75,54 @@ export interface RawRedgifsItem {
     sd?: string;
     poster?: string;
     thumbnail?: string;
+  };
+}
+
+export type LoopOrderOption = 'trending' | 'top' | 'latest';
+
+export const LOOP_ORDER_OPTIONS: readonly { key: LoopOrderOption; label: string }[] = [
+  { key: 'trending', label: 'Trending' },
+  { key: 'top', label: 'Top' },
+  { key: 'latest', label: 'Latest' },
+];
+
+export interface LoopItem {
+  id: string;
+  hdUrl: string;
+  sdUrl: string;
+  thumbnailUrl: string;
+  duration: number;
+  tags: string[];
+  hasAudio: boolean;
+  views: number;
+  source: 'redgifs';
+}
+
+export interface LoopSearchParams {
+  page: number;
+  count?: number;
+  query?: string;
+  order?: LoopOrderOption;
+  filterPrefs?: LoopFilterPreferences;
+  globalMutedTags?: readonly string[];
+}
+
+export interface LoopSearchResult {
+  items: LoopItem[];
+  page: number;
+  hasMore: boolean;
+}
+
+export function getRedgifsVideoSource(url: string): {
+  uri: string;
+  headers: Record<string, string>;
+} {
+  return {
+    uri: url,
+    headers: {
+      'User-Agent': REDGIFS_USER_AGENT,
+      Referer: REDGIFS_REFERER,
+    },
   };
 }
 
@@ -520,5 +578,113 @@ export async function fetchRedgifsTrendingTags(): Promise<string[]> {
     if (trendingTagsInFlight === task) {
       trendingTagsInFlight = null;
     }
+  }
+}
+
+function isMp4Url(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed.startsWith('https://')) return false;
+  const clean = trimmed.split('?')[0].split('#')[0].toLowerCase();
+  return clean.endsWith('.mp4');
+}
+
+function extractUniqueTags(rawTags: unknown): string[] {
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  if (!Array.isArray(rawTags)) return tags;
+  for (const entry of rawTags) {
+    if (typeof entry !== 'string') continue;
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tags.push(trimmed);
+  }
+  return tags;
+}
+
+export function normalizeRedgifsLoop(raw: RawRedgifsItem): LoopItem | null {
+  const id = raw.id !== undefined && raw.id !== null ? String(raw.id).trim() : '';
+  if (!id || !raw.urls || typeof raw.urls !== 'object') return null;
+
+  const rawHd = isMp4Url(raw.urls.hd) ? raw.urls.hd.trim() : '';
+  const rawSd = isMp4Url(raw.urls.sd) ? raw.urls.sd.trim() : '';
+  if (!rawHd && !rawSd) return null;
+
+  const hdUrl = rawHd || rawSd;
+  const sdUrl = rawSd || rawHd;
+  const thumbnailUrl = pickFirstImageUrl([raw.urls.poster, raw.urls.thumbnail]);
+  const rawDuration = Number(raw.duration);
+  const rawViews = Number(raw.views);
+
+  return {
+    id,
+    hdUrl,
+    sdUrl,
+    thumbnailUrl,
+    duration: Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 0,
+    tags: extractUniqueTags(raw.tags),
+    hasAudio: Boolean(raw.hasAudio),
+    views: Number.isFinite(rawViews) && rawViews > 0 ? Math.round(rawViews) : 0,
+    source: 'redgifs',
+  };
+}
+
+export async function fetchRedgifsLoops(
+  params: LoopSearchParams,
+): Promise<LoopSearchResult> {
+  const page = Math.max(0, Math.floor(params.page));
+  const apiPage = page + 1;
+  const requestedCount = Math.min(40, Math.max(10, params.count ?? 20));
+  const fetchCount = Math.min(60, Math.max(requestedCount * 2, 36));
+  const order: LoopOrderOption = params.order ?? 'trending';
+  const filterPrefs = params.filterPrefs ?? DEFAULT_LOOP_FILTER_PREFERENCES;
+  const tagsParam = buildRedgifsTagsParam(params.query);
+
+  // Always pass `type=g` (RedGIFs v2 returns HTTP 500 for `order=trending` without `type=`)
+  // and `tags=` (RedGIFs v2 ignores `search_text=`).
+  const query =
+    `/gifs/search?order=${encodeURIComponent(order)}` +
+    `&count=${fetchCount}&page=${apiPage}&type=g` +
+    (tagsParam ? `&tags=${encodeURIComponent(tagsParam)}` : '');
+
+  const res = await fetchRedgifsJson<RawRedgifsSearchResponse>(query);
+  const rawList = Array.isArray(res.gifs) ? res.gifs : [];
+  const items: LoopItem[] = [];
+
+  for (const raw of rawList) {
+    const normalized = normalizeRedgifsLoop(raw);
+    if (!normalized) continue;
+    if (
+      !matchesLoopFilter(normalized, filterPrefs, params.globalMutedTags, {
+        sexuality: parseStringArray(raw.sexuality),
+        niches: parseStringArray(raw.niches),
+      })
+    ) {
+      continue;
+    }
+    items.push(normalized);
+  }
+
+  const hasMore =
+    typeof res.pages === 'number' && typeof res.page === 'number'
+      ? res.page < res.pages
+      : rawList.length > 0;
+
+  return { items, page, hasMore };
+}
+
+export async function fetchRedgifsLoopById(id: string): Promise<LoopItem | null> {
+  const cleanId = id.trim();
+  if (!cleanId) return null;
+  try {
+    const res = await fetchRedgifsJson<{ gif?: RawRedgifsItem }>(
+      `/gifs/${encodeURIComponent(cleanId)}`,
+    );
+    return res.gif ? normalizeRedgifsLoop(res.gif) : null;
+  } catch {
+    return null;
   }
 }

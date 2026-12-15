@@ -24,6 +24,7 @@ import { CollectionSheet } from '@/components/CollectionSheet';
 import { FullscreenPhotoViewer } from '@/components/FullscreenPhotoViewer';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { PhotoTile } from '@/components/PhotoTile';
+import { SavedLoopPlayerModal } from '@/components/SavedLoopPlayerModal';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { VideoCard } from '@/components/VideoCard';
 import {
@@ -32,12 +33,15 @@ import {
   getDisplayTitle,
   getKittenImage,
 } from '@/services/privacy/kittenMode';
+import { formatDuration } from '@/services/providers/eporner';
 import {
   getPhotoKey,
   type PhotoItem,
 } from '@/services/providers/photoTypes';
+import type { LoopItem } from '@/services/providers/redgifs';
 import { getMediaKey, type MediaItem } from '@/services/providers/types';
 import { type MediaCollection, useLibraryStore } from '@/store/useLibraryStore';
+import { useLoopsStore } from '@/store/useLoopsStore';
 import { type PhotoCollection, usePhotosStore } from '@/store/usePhotosStore';
 import { usePlayerCacheStore } from '@/store/usePlayerCacheStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
@@ -64,7 +68,7 @@ import {
   type VideoSortOption,
 } from '@/utils/libraryFilters';
 
-type MediaTab = 'videos' | 'photos';
+type MediaTab = 'videos' | 'photos' | 'loops';
 type Segment = 'saved' | 'collections' | 'history';
 type PhotoSegment = 'saved' | 'collections';
 
@@ -94,6 +98,11 @@ export default function LibraryScreen() {
   const [photoQuery, setPhotoQuery] = useState('');
   const [photoSort, setPhotoSort] = useState<PhotoSortOption>('newest');
   const [photoViewerState, setPhotoViewerState] = useState<{
+    index: number;
+    session: number;
+    token: number;
+  } | null>(null);
+  const [loopPlayerState, setLoopPlayerState] = useState<{
     index: number;
     session: number;
     token: number;
@@ -156,6 +165,8 @@ export default function LibraryScreen() {
   const renamePhotoCollection = usePhotosStore((s) => s.renamePhotoCollection);
   const deletePhotoCollection = usePhotosStore((s) => s.deletePhotoCollection);
   const setPendingSearchTag = usePhotosStore((s) => s.setPendingSearchTag);
+  const favoriteLoops = useLoopsStore((s) => s.favoriteLoops);
+  const setPendingLoopTag = useLoopsStore((s) => s.setPendingSearchTag);
 
   const bookmarkSet = useMemo(
     () => new Set(bookmarks.map((b) => getMediaKey(b.providerId, b.id))),
@@ -352,9 +363,22 @@ export default function LibraryScreen() {
 
       <View style={styles.mediaSwitchWrap}>
         <View style={styles.mediaSwitchRow}>
-          {(['videos', 'photos'] as const).map((tab) => {
+          {(['videos', 'photos', 'loops'] as const).map((tab) => {
             const active = mediaTab === tab;
-            const count = tab === 'photos' ? favoritePhotos.length : bookmarks.length;
+            const count =
+              tab === 'photos'
+                ? favoritePhotos.length
+                : tab === 'loops'
+                  ? favoriteLoops.length
+                  : bookmarks.length;
+            const iconName =
+              tab === 'videos'
+                ? 'play-circle-outline'
+                : tab === 'photos'
+                  ? 'images-outline'
+                  : 'infinite-outline';
+            const label =
+              tab === 'videos' ? 'Videos' : tab === 'photos' ? 'Photos' : 'Loops';
             return (
               <Pressable
                 key={tab}
@@ -377,7 +401,7 @@ export default function LibraryScreen() {
                 accessibilityState={{ selected: active }}
               >
                 <Ionicons
-                  name={tab === 'videos' ? 'play-circle-outline' : 'images-outline'}
+                  name={iconName}
                   size={15}
                   color={active ? accent.color : colors.textSecondary}
                 />
@@ -387,7 +411,7 @@ export default function LibraryScreen() {
                     active && { color: colors.textPrimary, fontWeight: '700' },
                   ]}
                 >
-                  {tab === 'videos' ? 'Videos' : 'Photos'}
+                  {label}
                   {count > 0 ? ` (${count})` : ''}
                 </Text>
               </Pressable>
@@ -1037,6 +1061,106 @@ export default function LibraryScreen() {
         />
       ) : null}
 
+      {mediaTab === 'loops' ? (
+        <FlatList
+          key="library-loops-2col"
+          data={favoriteLoops}
+          numColumns={2}
+          keyExtractor={(item: LoopItem) => item.id}
+          columnWrapperStyle={styles.gridRow}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
+          ]}
+          renderItem={({ item, index }) => {
+            const posterSource = kittenMode
+              ? getKittenImage(`redgifs:${item.id}`)
+              : item.thumbnailUrl
+                ? getPhotoImageSource(item.thumbnailUrl, 'redgifs')
+                : null;
+            return (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                  setLoopPlayerState({
+                    index,
+                    session: lockSessionId,
+                    token: Date.now(),
+                  });
+                }}
+                style={({ pressed }) => [styles.loopCard, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={kittenMode ? 'Cozy saved loop' : `Saved loop ${item.id}`}
+              >
+                {posterSource !== null ? (
+                  <Image
+                    source={posterSource}
+                    style={styles.thumbImg}
+                    contentFit="cover"
+                    transition={160}
+                    cachePolicy="memory-disk"
+                  />
+                ) : (
+                  <View style={styles.loopFallback}>
+                    <Ionicons name="infinite-outline" size={26} color={colors.textTertiary} />
+                  </View>
+                )}
+
+                {item.hasAudio && !kittenMode ? (
+                  <View style={styles.loopAudioBadge}>
+                    <Ionicons name="volume-high" size={11} color={colors.textPrimary} />
+                  </View>
+                ) : null}
+
+                <View
+                  style={[
+                    styles.loopBookmarkBadge,
+                    {
+                      backgroundColor: accent.tintStrong,
+                      borderColor: accent.borderStrong,
+                    },
+                  ]}
+                >
+                  <Ionicons name="bookmark" size={12} color={accent.color} />
+                </View>
+
+                {item.duration > 0 ? (
+                  <View style={styles.loopDurationBadge}>
+                    <Text style={styles.durationSmallText}>
+                      {formatDuration(item.duration)}
+                    </Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          }}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <View
+                style={[
+                  styles.emptyIconCircle,
+                  { backgroundColor: accent.tint, borderColor: accent.borderSubtle },
+                ]}
+              >
+                <Ionicons name="infinite-outline" size={30} color={accent.color} />
+              </View>
+              <Text style={styles.emptyTitle}>No saved loops</Text>
+              <Text style={styles.emptyText}>
+                Double-tap or bookmark any clip in the Loops tab to keep it here on-device.
+              </Text>
+              <Pressable
+                style={[styles.emptyBtn, { backgroundColor: accent.color }]}
+                onPress={() => router.navigate('/loops')}
+              >
+                <Text style={[styles.emptyBtnText, { color: accent.onAccent }]}>
+                  Browse Loops
+                </Text>
+              </Pressable>
+            </View>
+          }
+        />
+      ) : null}
+
       <ScrollToTopButton
         visible={
           showScrollTop &&
@@ -1044,6 +1168,19 @@ export default function LibraryScreen() {
             (mediaTab === 'videos' && segment === 'saved'))
         }
         onPress={handleScrollToTop}
+      />
+
+      <SavedLoopPlayerModal
+        key={loopPlayerState ? `lib_loop_${loopPlayerState.token}` : 'lib_loop_closed'}
+        loops={favoriteLoops}
+        initialIndex={loopPlayerState?.index ?? 0}
+        visible={loopPlayerState !== null}
+        openedSession={loopPlayerState?.session ?? -1}
+        onClose={() => setLoopPlayerState(null)}
+        onSelectTag={(tag) => {
+          setPendingLoopTag(tag);
+          router.navigate('/loops');
+        }}
       />
 
       <FullscreenPhotoViewer
@@ -1470,5 +1607,53 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.78,
+  },
+  loopCard: {
+    flex: 1,
+    aspectRatio: 3 / 4,
+    marginBottom: 12,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.cardSurface,
+    overflow: 'hidden',
+  },
+  loopFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loopAudioBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.durationPillBg,
+    borderWidth: 1,
+    borderColor: colors.durationPillBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loopBookmarkBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loopDurationBadge: {
+    position: 'absolute',
+    left: 8,
+    bottom: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: colors.badgeDark,
   },
 });

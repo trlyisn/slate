@@ -1,3 +1,4 @@
+import { useLoopsStore } from '@/store/useLoopsStore';
 import {
   getPhotoImageSource,
   REDGIFS_REFERER,
@@ -7,13 +8,24 @@ import { fetchPhotosByProvider } from '../photoRegistry';
 import {
   buildRedgifsTagsParam,
   decodeJwtExpMs,
+  fetchRedgifsLoopById,
+  fetchRedgifsLoops,
   fetchRedgifsPhotos,
   fetchRedgifsTrendingTags,
   getRedgifsAnonToken,
+  getRedgifsVideoSource,
   normalizeRedgifsItem,
+  normalizeRedgifsLoop,
   resetRedgifsRuntimeCache,
 } from '../redgifs';
 import { resetRealbooruRuntimeCache } from '../realbooru';
+
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => {}),
+  removeItem: jest.fn(async () => {}),
+  multiRemove: jest.fn(async () => {}),
+}));
 
 const originalFetch = global.fetch;
 
@@ -43,6 +55,7 @@ afterEach(() => {
   global.fetch = originalFetch;
   resetRedgifsRuntimeCache();
   resetRealbooruRuntimeCache();
+  useLoopsStore.getState().resetAll();
 });
 
 describe('decodeJwtExpMs', () => {
@@ -462,5 +475,206 @@ describe('getPhotoImageSource for RedGIFs', () => {
       uri: 'https://example.com/pic.jpg',
       headers: { Referer: REDGIFS_REFERER, 'User-Agent': REDGIFS_USER_AGENT },
     });
+    expect(getRedgifsVideoSource('https://media.redgifs.com/Clip.mp4')).toEqual({
+      uri: 'https://media.redgifs.com/Clip.mp4',
+      headers: { 'User-Agent': REDGIFS_USER_AGENT, Referer: REDGIFS_REFERER },
+    });
+  });
+});
+
+describe('RedGIFs Loops API & useLoopsStore', () => {
+  it('normalizes mp4 loop items and skips image-only items', () => {
+    const loop = normalizeRedgifsLoop({
+      id: 'sampleloop',
+      type: 1,
+      duration: 14.5,
+      views: 12345.6,
+      hasAudio: true,
+      tags: ['Brunette', 'brunette', 'Selfie'],
+      urls: {
+        hd: 'https://media.redgifs.com/SampleLoop.mp4',
+        sd: 'https://media.redgifs.com/SampleLoop-mobile.mp4',
+        poster: 'https://media.redgifs.com/SampleLoop-poster.jpg',
+        thumbnail: 'https://media.redgifs.com/SampleLoop-mobile.jpg',
+      },
+    });
+    expect(loop).toEqual({
+      id: 'sampleloop',
+      hdUrl: 'https://media.redgifs.com/SampleLoop.mp4',
+      sdUrl: 'https://media.redgifs.com/SampleLoop-mobile.mp4',
+      thumbnailUrl: 'https://media.redgifs.com/SampleLoop-poster.jpg',
+      duration: 14.5,
+      tags: ['Brunette', 'Selfie'],
+      hasAudio: true,
+      views: 12346,
+      source: 'redgifs',
+    });
+
+    expect(
+      normalizeRedgifsLoop({
+        id: 'imageonly',
+        type: 2,
+        urls: {
+          hd: 'https://media.redgifs.com/ImageOnly-large.jpg',
+          sd: 'https://media.redgifs.com/ImageOnly-medium.jpg',
+        },
+      }),
+    ).toBeNull();
+  });
+
+  it('fetches loops with type=g, applies default Straight/Sapphic filter, refreshes on 401, and supports single-item refresh', async () => {
+    const expSec = Math.floor(Date.now() / 1000) + 3600;
+    let authCount = 0;
+    let searchAttempts = 0;
+    const seenUrls: string[] = [];
+
+    global.fetch = jest.fn(async (input, init) => {
+      const url = String(input);
+      seenUrls.push(url);
+      if (url.includes('/auth/temporary')) {
+        authCount += 1;
+        return new Response(
+          JSON.stringify({ token: makeFakeJwt({ exp: expSec, seq: authCount }) }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/gifs/search')) {
+        searchAttempts += 1;
+        expect(getHeader(init?.headers, 'User-Agent')).toBe(REDGIFS_USER_AGENT);
+        if (searchAttempts === 1) {
+          return new Response('Unauthorized', { status: 401 });
+        }
+        return new Response(
+          JSON.stringify({
+            page: 1,
+            pages: 10,
+            gifs: [
+              {
+                id: 'straight1',
+                type: 1,
+                duration: 10,
+                views: 500,
+                hasAudio: true,
+                sexuality: ['straight'],
+                tags: ['Blonde'],
+                urls: {
+                  hd: 'https://media.redgifs.com/Straight1.mp4',
+                  sd: 'https://media.redgifs.com/Straight1-mobile.mp4',
+                  poster: 'https://media.redgifs.com/Straight1-poster.jpg',
+                },
+              },
+              {
+                id: 'gay1',
+                type: 1,
+                duration: 12,
+                views: 200,
+                sexuality: ['gay'],
+                tags: ['Gay'],
+                urls: {
+                  hd: 'https://media.redgifs.com/Gay1.mp4',
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/gifs/straight1')) {
+        return new Response(
+          JSON.stringify({
+            gif: {
+              id: 'straight1',
+              type: 1,
+              duration: 10,
+              views: 999,
+              hasAudio: true,
+              tags: ['Blonde'],
+              urls: {
+                hd: 'https://media.redgifs.com/Straight1-fresh.mp4',
+                sd: 'https://media.redgifs.com/Straight1-fresh-mobile.mp4',
+                poster: 'https://media.redgifs.com/Straight1-fresh-poster.jpg',
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const res = await fetchRedgifsLoops({ page: 0, order: 'trending', query: 'blonde' });
+    expect(authCount).toBe(2);
+    expect(seenUrls.some((u) => u.includes('type=g') && u.includes('tags=blonde'))).toBe(true);
+    expect(res.items.map((l) => l.id)).toEqual(['straight1']);
+    expect(res.hasMore).toBe(true);
+
+    const optIn = await fetchRedgifsLoops({
+      page: 0,
+      order: 'trending',
+      filterPrefs: {
+        allowTrans: false,
+        allowFemboys: false,
+        allowGay: true,
+        allowExtreme: false,
+        blockedTags: [],
+      },
+    });
+    expect(optIn.items.map((l) => l.id)).toEqual(['straight1', 'gay1']);
+
+    const refreshed = await fetchRedgifsLoopById('straight1');
+    expect(refreshed?.hdUrl).toBe('https://media.redgifs.com/Straight1-fresh.mp4');
+    expect(refreshed?.views).toBe(999);
+  });
+
+  it('persists loop favorites, URL refresh, audio/quality/fit, filter prefs, and incognito tag history', () => {
+    const sample = {
+      id: 'loop1',
+      hdUrl: 'https://media.redgifs.com/Old.mp4',
+      sdUrl: 'https://media.redgifs.com/Old-mobile.mp4',
+      thumbnailUrl: 'https://media.redgifs.com/Old-poster.jpg',
+      duration: 15,
+      tags: ['Sunny'],
+      hasAudio: true,
+      views: 100,
+      source: 'redgifs' as const,
+    };
+
+    const store = useLoopsStore.getState();
+    expect(store.toggleFavoriteLoop(sample)).toBe(true);
+    expect(useLoopsStore.getState().favoriteLoops).toHaveLength(1);
+
+    useLoopsStore.getState().updateLoopUrls('loop1', {
+      ...sample,
+      hdUrl: 'https://media.redgifs.com/New.mp4',
+      views: 420,
+    });
+    expect(useLoopsStore.getState().favoriteLoops[0].hdUrl).toBe(
+      'https://media.redgifs.com/New.mp4',
+    );
+    expect(useLoopsStore.getState().favoriteLoops[0].views).toBe(420);
+
+    useLoopsStore.getState().toggleMuted();
+    expect(useLoopsStore.getState().muted).toBe(false);
+    useLoopsStore.getState().toggleHdQuality();
+    expect(useLoopsStore.getState().hdQuality).toBe(false);
+    useLoopsStore.getState().toggleContentFit();
+    expect(useLoopsStore.getState().contentFit).toBe('contain');
+
+    useLoopsStore.getState().setFilterToggle('allowGay', true);
+    expect(useLoopsStore.getState().filterPrefs.allowGay).toBe(true);
+    expect(useLoopsStore.getState().addBlockedTag('#Loud, noisy loud')).toEqual([
+      'loud',
+      'noisy',
+    ]);
+    useLoopsStore.getState().removeBlockedTag('loud');
+    expect(useLoopsStore.getState().filterPrefs.blockedTags).toEqual(['noisy']);
+
+    useLoopsStore.getState().addRecentLoopTag('secret', true);
+    expect(useLoopsStore.getState().recentLoopTags).toEqual([]);
+    useLoopsStore.getState().addRecentLoopTag('sunny', false);
+    expect(useLoopsStore.getState().recentLoopTags).toEqual(['sunny']);
+
+    expect(useLoopsStore.getState().toggleFavoriteLoop(sample)).toBe(false);
+    expect(useLoopsStore.getState().favoriteLoops).toEqual([]);
   });
 });

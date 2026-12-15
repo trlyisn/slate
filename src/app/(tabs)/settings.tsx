@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuroraBackground } from '@/components/AuroraBackground';
 import { BackupModal } from '@/components/BackupModal';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
+import { LoopFilterSheet } from '@/components/LoopFilterSheet';
 import { PinSetupModal } from '@/components/PinSetupModal';
 import { VaultTelemetryModal } from '@/components/VaultTelemetryModal';
 import { getShieldRank } from '@/services/easterEggs/shieldRanks';
@@ -27,6 +28,7 @@ import {
   getDisplayProviderName,
   getDisplayTag,
 } from '@/services/privacy/kittenMode';
+import { countActiveLoopFilterOverrides } from '@/services/privacy/loopContentFilter';
 import { getConcretePhotoProviders } from '@/services/providers/photoRegistry';
 import { getConcreteProviders } from '@/services/providers/registry';
 import { CONTENT_PREFERENCE_OPTIONS } from '@/services/providers/types';
@@ -37,6 +39,7 @@ import {
 import { clearDecoyPin, hasDecoyPin, hasPin } from '@/services/security/pin';
 import { clearAllLocalData } from '@/services/storage/clearAll';
 import { useLibraryStore } from '@/store/useLibraryStore';
+import { useLoopsStore } from '@/store/useLoopsStore';
 import { usePhotosStore } from '@/store/usePhotosStore';
 import { useSecurityUiStore } from '@/store/useSecurityUiStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -63,6 +66,7 @@ export default function SettingsScreen() {
   } | null>(null);
   const [backupSession, setBackupSession] = useState<number | null>(null);
   const [telemetrySession, setTelemetrySession] = useState<number | null>(null);
+  const [loopFilterSession, setLoopFilterSession] = useState<number | null>(null);
   const [mutedInput, setMutedInput] = useState('');
   const [versionHint, setVersionHint] = useState<string | null>(null);
   const versionTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
@@ -105,6 +109,8 @@ export default function SettingsScreen() {
   const searchesCount = useLibraryStore((s) => s.recentSearches.length);
   const bookmarksCount = useLibraryStore((s) => s.bookmarks.length);
   const favoritePhotosCount = usePhotosStore((s) => s.favoritePhotos.length);
+  const loopFilterPrefs = useLoopsStore((s) => s.filterPrefs);
+  const loopFilterOverrideCount = countActiveLoopFilterOverrides(loopFilterPrefs);
   const clearHistory = useLibraryStore((s) => s.clearHistory);
   const clearRecentSearches = useLibraryStore((s) => s.clearRecentSearches);
 
@@ -193,7 +199,7 @@ export default function SettingsScreen() {
   const handleClearAll = () => {
     Alert.alert(
       'Clear All Local Data',
-      'This deletes all bookmarks, saved photos, collections, muted tags, watch history, recent searches, settings, and your saved PINs.',
+      'This deletes all bookmarks, saved photos, saved loops, collections, muted tags, watch history, recent searches, settings, and your saved PINs.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -682,6 +688,35 @@ export default function SettingsScreen() {
               </View>
             ) : null}
           </View>
+
+          <View style={sepStyle} />
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: accent.surfaceElevatedTint },
+            ]}
+            onPress={() => setLoopFilterSession(lockSessionId)}
+          >
+            <View style={styles.rowLeft}>
+              <View style={[styles.iconBadge, { backgroundColor: accent.tint }]}>
+                <Ionicons name="infinite" size={16} color={accent.color} />
+              </View>
+              <View style={styles.flexOne}>
+                <Text style={styles.rowLabel}>
+                  {kittenMode ? 'Cozy Loop Filter' : 'Loops Content Filter'}
+                </Text>
+                <Text style={styles.rowSub}>
+                  {loopFilterOverrideCount === 0
+                    ? kittenMode
+                      ? 'Classic sunlit clips only'
+                      : 'Straight & Sapphic only'
+                    : `${loopFilterOverrideCount} custom ${loopFilterOverrideCount === 1 ? 'rule' : 'rules'} active`}
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+          </Pressable>
         </View>
 
         {/* Providers */}
@@ -916,6 +951,12 @@ export default function SettingsScreen() {
         visible={telemetrySession !== null}
         openedSession={telemetrySession ?? -1}
         onClose={() => setTelemetrySession(null)}
+      />
+
+      <LoopFilterSheet
+        visible={loopFilterSession !== null}
+        openedSession={loopFilterSession ?? -1}
+        onClose={() => setLoopFilterSession(null)}
       />
     </View>
   );

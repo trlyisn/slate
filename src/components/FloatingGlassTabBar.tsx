@@ -15,6 +15,7 @@ type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 const ROUTE_ICONS: Record<string, { active: IoniconName; inactive: IoniconName }> = {
   index: { active: 'play-circle', inactive: 'play-circle-outline' },
   photos: { active: 'images', inactive: 'images-outline' },
+  loops: { active: 'infinite', inactive: 'infinite-outline' },
   search: { active: 'search', inactive: 'search-outline' },
   library: { active: 'bookmark', inactive: 'bookmark-outline' },
   settings: { active: 'settings', inactive: 'settings-outline' },
@@ -23,6 +24,7 @@ const ROUTE_ICONS: Record<string, { active: IoniconName; inactive: IoniconName }
 const ROUTE_LABELS: Record<string, string> = {
   index: 'Feed',
   photos: 'Photos',
+  loops: 'Loops',
   search: 'Search',
   library: 'Library',
   settings: 'Settings',
@@ -133,6 +135,8 @@ export function FloatingGlassTabBar({
                 />
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                   style={[
                     styles.tabLabel,
                     { color: iconColor },
@@ -164,7 +168,7 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   dockWrap: {
-    marginHorizontal: 18,
+    marginHorizontal: 12,
     borderRadius: 31,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 12 },
@@ -202,7 +206,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: 2,
   },
   tabItemActive: {
     borderWidth: 1,
@@ -217,6 +221,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     ...typography.caption2,
+    fontSize: 10,
   },
   tabLabelActive: {
     fontWeight: '700',
